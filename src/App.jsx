@@ -4949,7 +4949,7 @@ export default function App() {
   // 1) prevent page-level horizontal gestures (except intended x-scrollers)
   // 2) aggressively clamp viewport/document x back to 0 after touch/scroll/layout events
   useEffect(() => {
-    const ALLOW_PAN_X_SELECTOR = ".strip, .filter-row, .app-primary-nav__links, .streaming-page-filter-scroll, .choice-line__scroll";
+    const ALLOW_PAN_X_SELECTOR = ".strip, .filter-row, .app-primary-nav__links, .streaming-page-filter-scroll, .choice-line__scroll, .cast-crew-known-row";
     let startX = 0;
     let startY = 0;
     let allowPanX = false;

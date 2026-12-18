@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.0.197
+
+- **Actor sheet:** A sideways swipe on Known for is no longer cancelled on iPhone Safari.
+
 ## 7.0.196
 
 - **Actor sheet:** Known for slides sideways to the rest of the eight posters. When more titles exist, **More on TMDB** opens that actor’s page over the app, and **Done** returns to the same sheet.
