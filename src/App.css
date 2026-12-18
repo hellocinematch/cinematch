@@ -71,8 +71,8 @@
     max-height:30px;
     max-width:min(220px, 100%);
   }
-  /* Taller on splash so wordmark + tagline stay readable (full logo viewBox 400×120). */
-  .app-brand.brand-logo--splash { width:min(86%, 380px); max-width:100%; height:auto; object-position:center center; }
+  /* Same gold name as the header, larger on the startup cover. */
+  .app-brand.brand-logo--splash { height:48px; width:auto; max-width:min(86%, 360px); object-position:center center; }
   .home-header .app-brand { margin-bottom:10px; }
   .discover-header,
   .watchlist-page-intro,
@@ -211,7 +211,7 @@
     gap:16px;
     background:#0a0a0a;
   }
-  .startup-cover .app-brand.brand-logo--splash { width:min(70%, 260px); }
+  .startup-cover .app-brand.brand-logo--splash { height:44px; width:auto; max-width:min(78%, 320px); }
   .startup-cover__circle {
     width:18px;
     height:18px;
@@ -818,7 +818,7 @@
   .about-section:first-child { margin-top:0; padding-top:0; border-top:none; }
   .about-section--hero { text-align:center; }
   .about-logo-wrap { display:flex; justify-content:center; margin-bottom:14px; }
-  .about-logo { display:block; height:auto; max-width:min(220px, 88vw); width:auto; }
+  .about-logo { display:block; height:32px; width:auto; max-width:min(280px, 88vw); object-fit:contain; }
   .about-meta-row {
     display:flex;
     align-items:baseline;

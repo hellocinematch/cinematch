@@ -129,7 +129,7 @@ export function NewThisWeekPage({
     <div className={signedIn ? "ntw" : `ntw ntw--guest${picked ? " ntw--modal" : ""}`}>
       {!signedIn && (
         <div className="ntw-guest-bar">
-          <img className="logged-out-logo" src="/cinemastro-logo.svg" alt="Cinemastro" decoding="async" />
+          <img className="logged-out-logo" src="/cinemastro-name.png" alt="Cinemastro" decoding="async" />
           <button type="button" className="logged-out-signin" onClick={onSignIn}>
             Sign in
           </button>

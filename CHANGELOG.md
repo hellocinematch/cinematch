@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.0.193
+
+- **Name:** The welcome page, the signed-out weekend page, About, the startup screen, and the join card use the same gold **CINEMASTRO** name as the top bar.
+
 ## 7.0.192
 
 - **New version:** When a newer version is on the website, a line offers **Reload**. In the iPhone and Android apps, the line opens the App Store or Google Play, and only when that store version is newer. Dismissing it hides that version.

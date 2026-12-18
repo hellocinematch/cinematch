@@ -42,7 +42,7 @@ export function AboutPage({
         <div className="legal-body about-page-body">
           <section className="about-section about-section--hero" aria-label="Cinemastro">
             <div className="about-logo-wrap">
-              <img className="about-logo" src="/cinemastro-logo.svg" alt="Cinemastro" width={176} height={48} decoding="async" />
+              <img className="about-logo" src="/cinemastro-name.png" alt="Cinemastro" decoding="async" />
             </div>
             <div className="about-meta-row">
               <p className="about-version-line">

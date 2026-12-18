@@ -202,7 +202,7 @@ export default function LoggedOutLanding({ onSignIn, onGetStarted, loadPosterRow
           <div className="logged-out-topbar">
             <img
               className="logged-out-logo"
-              src="/cinemastro-logo.svg"
+              src="/cinemastro-name.png"
               alt="Cinemastro"
               decoding="async"
             />

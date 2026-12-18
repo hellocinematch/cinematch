@@ -3548,13 +3548,13 @@ function WhereToWatch({ tmdbId, type, movieTitle, movieYear, showTheatricalShowt
 // ---------------------------------------------------------------------------
 // Nav
 // ---------------------------------------------------------------------------
-/** Header word: `public/cinemastro-name.png`. Splash keeps the full mark with the tagline. */
+/** Every name mark is `public/cinemastro-name.png`. Splash is the same word, larger. */
 function AppBrand({ variant = "header", onPress }) {
   const splash = variant === "splash";
   const img = (
     <img
       className={`app-brand brand-logo ${splash ? "brand-logo--splash" : "brand-logo--header"}`}
-      src={splash ? "/cinemastro-logo.svg" : "/cinemastro-name.png"}
+      src="/cinemastro-name.png"
       alt="Cinemastro"
       decoding="async"
     />
