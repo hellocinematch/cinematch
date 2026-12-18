@@ -1,5 +1,28 @@
 # Changelog
 
+## 7.0.192
+
+- **New version:** When a newer version is on the website, a line offers **Reload**. In the iPhone and Android apps, the line opens the App Store or Google Play, and only when that store version is newer. Dismissing it hides that version.
+
+## 7.0.191
+
+- **App icon:** The home-screen icon is the film reel alone, squared on black. The name is not on the icon.
+- **Top bar:** The word in the top bar is the gold **CINEMASTRO** name. Startup, About, and the signed-out page keep the full logo.
+
+## 7.0.190
+
+- **Seasons:** A season keeps its score only. The review box is gone from the season row.
+- **Show review:** The review stays on the whole show. The box stays on screen and cannot be selected until a score is saved. One season score is that show score, and it is enough to write the review. More seasons make the show score their average.
+
+## 7.0.189
+
+- **Sign up:** An email that already has an account stays on sign in. The screen says the account exists and to use Forgot password for a reset code. It no longer says a signup code was sent.
+- **Sign up on iPhone:** Confirm password stays above the keyboard. The signup screen scrolls the focused field clear.
+
+## 7.0.188
+
+- **Full cast & crew:** Under the cast names, **Full cast & crew** opens a window. Cast and crew each sit in a shaded panel, one under the other. Each panel starts with the top people, and **More** shows the rest. A name opens that artist: photo, role on this film, a short biography, and posters they are known for. A poster opens that title.
+
 ## 7.0.187
 
 - **Review on iPhone:** The review box is 16px, so focusing it no longer leaves the title sheet wider than the screen after the review is saved. In the iPhone app, focusing the box scrolls the title page until the box, the note, the count, and the buttons sit above the keyboard.

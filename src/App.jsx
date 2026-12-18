@@ -128,6 +128,7 @@ import { StripPosterImage } from "./StripPosterImage.jsx";
 import { InTheatersPage } from "./pages/InTheatersPage.jsx";
 import { SecondaryRegionPage } from "./pages/SecondaryRegionPage.jsx";
 import { PostOnboardingHelpTour, HelpFullPage } from "./helpPage.jsx";
+import { FullCastCrew } from "./fullCastCrew.jsx";
 
 const LegalPagePrivacy = lazy(() => import("./legal.jsx").then((m) => ({ default: m.LegalPagePrivacy })));
 const LegalPageTerms = lazy(() => import("./legal.jsx").then((m) => ({ default: m.LegalPageTerms })));
@@ -3547,13 +3548,13 @@ function WhereToWatch({ tmdbId, type, movieTitle, movieYear, showTheatricalShowt
 // ---------------------------------------------------------------------------
 // Nav
 // ---------------------------------------------------------------------------
-/** Header word: `public/cinemastro-wordmark.svg`. Splash keeps the full mark with the tagline. */
+/** Header word: `public/cinemastro-name.png`. Splash keeps the full mark with the tagline. */
 function AppBrand({ variant = "header", onPress }) {
   const splash = variant === "splash";
   const img = (
     <img
       className={`app-brand brand-logo ${splash ? "brand-logo--splash" : "brand-logo--header"}`}
-      src={splash ? "/cinemastro-logo.svg" : "/cinemastro-wordmark.svg"}
+      src={splash ? "/cinemastro-logo.svg" : "/cinemastro-name.png"}
       alt="Cinemastro"
       decoding="async"
     />
@@ -3750,23 +3751,18 @@ function seasonRowPosterSrc(season, fallbackPoster) {
  * The user's score for one season: same chip picker as the title score, collapsed until tapped so
  * many seasons fit. `onSave` / `onClear` return promises; errors show inline.
  */
-function SeasonScoreControl({ value, review = "", onSave, onClear, onSaveReview, onClearReview, canRate, seasonLabel }) {
+function SeasonScoreControl({ value, onSave, onClear, canRate, seasonLabel }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(7);
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const [reviewDraft, setReviewDraft] = useState(review || "");
-  const [clearConfirm, setClearConfirm] = useState(false);
   const hasValue = value != null && Number.isFinite(Number(value));
-  const savedReview = typeof review === "string" ? review.trim() : "";
 
   function begin() {
     setErr("");
-    setClearConfirm(false);
     setDraft(hasValue ? Number(value) : 7);
     setTouched(hasValue);
-    setReviewDraft(savedReview);
     setOpen(true);
   }
 
@@ -3823,13 +3819,7 @@ function SeasonScoreControl({ value, review = "", onSave, onClear, onSaveReview,
           type="button"
           className="season-score__btn season-score__btn--save"
           disabled={!touched || busy}
-          onClick={() => void run(async () => {
-            await onSave(draft);
-            const typed = normalizeReviewBody(reviewDraft);
-            if (!savedReview && typed && typeof onSaveReview === "function") {
-              await onSaveReview(reviewDraft);
-            }
-          })}
+          onClick={() => void run(() => onSave(draft))}
         >
           {busy ? "Saving…" : "Save"}
         </button>
@@ -3837,11 +3827,7 @@ function SeasonScoreControl({ value, review = "", onSave, onClear, onSaveReview,
           type="button"
           className="season-score__btn"
           disabled={busy}
-          onClick={() => {
-            setOpen(false);
-            setClearConfirm(false);
-            setReviewDraft(savedReview);
-          }}
+          onClick={() => setOpen(false)}
         >
           Cancel
         </button>
@@ -3850,86 +3836,12 @@ function SeasonScoreControl({ value, review = "", onSave, onClear, onSaveReview,
             type="button"
             className="season-score__btn season-score__btn--clear"
             disabled={busy}
-            onClick={() => {
-              if (savedReview) {
-                setClearConfirm(true);
-                setErr("");
-                return;
-              }
-              void run(() => onClear());
-            }}
+            onClick={() => void run(() => onClear())}
           >
             Clear
           </button>
         ) : null}
       </div>
-      {clearConfirm ? (
-        <div className="season-score__confirm">
-          <p>This score and the review will both be deleted.</p>
-          <div className="season-score__actions">
-            <button
-              type="button"
-              className="season-score__btn season-score__btn--clear"
-              disabled={busy}
-              onClick={() => void run(async () => {
-                if (savedReview && typeof onClearReview === "function") await onClearReview();
-                await onClear();
-              })}
-            >
-              Remove
-            </button>
-            <button type="button" className="season-score__btn" disabled={busy} onClick={() => setClearConfirm(false)}>
-              Cancel
-            </button>
-          </div>
-        </div>
-      ) : null}
-      {typeof onSaveReview === "function" ? (
-        <div className="season-score__review">
-          <div className="season-score__review-label">Review</div>
-          <textarea
-            className="review-text"
-            maxLength={REVIEW_MAX_CHARS}
-            value={reviewDraft}
-            placeholder="Your review"
-            disabled={busy}
-            onChange={(e) => setReviewDraft(e.target.value)}
-          />
-          <ReviewAgreement />
-          <div className="review-count">{REVIEW_MAX_CHARS - reviewDraft.length} left</div>
-          <div className="season-score__actions">
-            <button
-              type="button"
-              className="season-score__btn season-score__btn--save"
-              disabled={busy || !hasValue || Boolean(reviewBodyError(reviewDraft)) || normalizeReviewBody(reviewDraft) === savedReview}
-              onClick={() => void run(() => onSaveReview(reviewDraft))}
-            >
-              Save new
-            </button>
-            {savedReview && typeof onClearReview === "function" ? (
-              <button
-                type="button"
-                className="season-score__btn season-score__btn--clear"
-                disabled={busy}
-                onClick={async () => {
-                  setBusy(true);
-                  setErr("");
-                  try {
-                    await onClearReview();
-                    setReviewDraft("");
-                  } catch (e) {
-                    setErr(e?.message || "Could not clear review.");
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
-              >
-                Clear review
-              </button>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
       {err ? <div className="season-score__err" role="alert">{err}</div> : null}
     </div>
   );
@@ -3939,7 +3851,7 @@ function SeasonScoreControl({ value, review = "", onSave, onClear, onSaveReview,
  * Title screen: every season (1+) of a show as {@link SeasonRow}s, each with the user's
  * own {@link SeasonScoreControl}. Long-running shows show the latest `initialMax` until expanded.
  */
-function TvSeasonRowsList({ seasons, showPoster, seasonScores, seasonReviews, canRate, onSave, onClear, onSaveReview, onClearReview, initialMax = 0 }) {
+function TvSeasonRowsList({ seasons, showPoster, seasonScores, canRate, onSave, onClear, initialMax = 0 }) {
   const [expanded, setExpanded] = useState(false);
   const list = Array.isArray(seasons) ? seasons : [];
   const capped = initialMax > 0 && !expanded && list.length > initialMax;
@@ -3964,13 +3876,10 @@ function TvSeasonRowsList({ seasons, showPoster, seasonScores, seasonReviews, ca
           >
             <SeasonScoreControl
               value={seasonScores?.[s.seasonNumber]}
-              review={seasonReviews?.[s.seasonNumber] || ""}
               canRate={canRate}
               seasonLabel={label}
               onSave={(score) => onSave(s.seasonNumber, score)}
               onClear={() => onClear(s.seasonNumber)}
-              onSaveReview={typeof onSaveReview === "function" ? (text) => onSaveReview(s.seasonNumber, text) : undefined}
-              onClearReview={typeof onClearReview === "function" ? () => onClearReview(s.seasonNumber) : undefined}
             />
           </SeasonRow>
         );
@@ -4950,6 +4859,7 @@ export default function App() {
     leadNamesLine: null,
     castLine: null,
   });
+  const [detailCredits, setDetailCredits] = useState(null);
   useEffect(() => {
     if (!selectedMovie?.movie) {
       setDetailMeta({
@@ -4963,6 +4873,7 @@ export default function App() {
         leadNamesLine: null,
         castLine: null,
       });
+      setDetailCredits(null);
       return;
     }
     const m = selectedMovie.movie;
@@ -4977,6 +4888,7 @@ export default function App() {
       leadNamesLine: null,
       castLine: null,
     });
+    setDetailCredits(null);
     let cancelled = false;
     const type = m.type === "tv" ? "tv" : "movie";
     const append = type === "tv" ? "content_ratings,credits" : "release_dates,credits";
@@ -4984,6 +4896,11 @@ export default function App() {
       const raw = await fetchTMDB(`/${type}/${m.tmdbId}?language=en-US&append_to_response=${append}`);
       if (cancelled) return;
       setDetailMeta(detailMetaFromTmdbDetail(raw, type, availabilityRegion));
+      setDetailCredits(raw && !isTmdbApiErrorPayload(raw) ? {
+        cast: Array.isArray(raw.credits?.cast) ? raw.credits.cast : [],
+        crew: Array.isArray(raw.credits?.crew) ? raw.credits.crew : [],
+        createdBy: Array.isArray(raw.created_by) ? raw.created_by : [],
+      } : { cast: [], crew: [], createdBy: [] });
       if (type === "tv") {
         if (raw && !isTmdbApiErrorPayload(raw)) rememberTvSeasons(m.tmdbId, raw);
         else void ensureTvSeasons([m.tmdbId]);
@@ -7471,6 +7388,18 @@ export default function App() {
       return;
     } finally {
       setAuthLoading(false);
+    }
+    // Confirmed account, confirmations off: Supabase returns "User already registered".
+    // Confirmations on: success, no session, and no identities. Neither path sends an email.
+    const alreadyRegistered = error?.code === "user_already_exists"
+      || error?.message === "User already registered"
+      || (!error && !data?.session && Array.isArray(data?.user?.identities) && data.user.identities.length === 0);
+    if (alreadyRegistered) {
+      setAuthPassword("");
+      setAuthPasswordConfirm("");
+      setAuthMode("signin");
+      setAuthNotice("You already have an account. Sign in, or use Forgot password to get a reset code.");
+      return;
     }
     if (error) { setAuthError(error.message); return; }
     // With session only: otherwise RLS blocks update; DB trigger syncs profiles.name from signup metadata (migration profiles_sync_display_name_from_auth_users).
@@ -16048,6 +15977,12 @@ export default function App() {
         const myShowRating = userShowRatings[movie.id];
         const detailSeasonScores = movie.type === "tv" ? userSeasonRatings[movie.id] : undefined;
         const detailHasSeasonScores = Boolean(detailSeasonScores && Object.keys(detailSeasonScores).length > 0);
+        /** A season score is the show score until the person also scores the whole show. */
+        const seasonDerivedShowScore =
+          movie.type === "tv" && myShowRating == null && detailHasSeasonScores && myRating != null && Number.isFinite(Number(myRating))
+            ? Number(myRating)
+            : null;
+        const reviewUnlocked = myShowRating != null || seasonDerivedShowScore != null;
         const detailSeasons = movie.type === "tv" ? tvSeasonsByTmdbId[Number(movie.tmdbId)] : undefined;
         const detailMediaKey = mediaIdKey(movie);
         const detailCinemastroEntry = detailMediaKey != null ? cinemastroAvgByKey[detailMediaKey] : undefined;
@@ -16093,7 +16028,7 @@ export default function App() {
           (inTheaters.some((m) => m.tmdbId === movie.tmdbId) ||
             inTheatersPopularRanked.some((m) => m.tmdbId === movie.tmdbId) ||
             secondaryTheaterRows.some((m) => m.tmdbId === movie.tmdbId));
-        const updatingRating = Boolean(myShowRating && detailEditRating);
+        const updatingRating = Boolean(detailEditRating && reviewUnlocked);
         const reviewDraftTrimmed = normalizeReviewBody(detailReviewDraft);
         const reviewUnchanged = reviewDraftTrimmed === savedTitleReview.trim();
         function closeRateTabs() {
@@ -16111,15 +16046,22 @@ export default function App() {
         }
         function openRateTabs() {
           setDetailReviewErr("");
-          setDetailRateTab("rating");
+          setDetailRateTab(seasonDerivedShowScore != null && myShowRating == null ? "review" : "rating");
           setDetailClearRatingConfirm(false);
           setDetailClearRatingErr("");
           setDetailReviewDraft(savedTitleReview);
           if (myShowRating != null) {
             setDetailEditRating(true);
+            setDetailRateOpen(false);
             setDetailRating(myShowRating);
             setDetailTouched(true);
+          } else if (seasonDerivedShowScore != null) {
+            setDetailEditRating(true);
+            setDetailRateOpen(false);
+            setDetailRating(seasonDerivedShowScore);
+            setDetailTouched(false);
           } else {
+            setDetailEditRating(false);
             setDetailRateOpen(true);
             setDetailRating(7);
             setDetailTouched(false);
@@ -16341,15 +16283,17 @@ export default function App() {
                 ) : null}
                 <div
                   className={`detail-rate-section${
-                    !myShowRating && detailRateEntry !== "circle" ? " detail-rate-section--card" : ""
+                    !reviewUnlocked && detailRateEntry !== "circle" ? " detail-rate-section--card" : ""
                   }`}
                 >
-                  {myShowRating && !detailEditRating ? (
+                  {reviewUnlocked && !detailEditRating ? (
                     <div className="rated-box rated-box--compact" style={{ marginTop: 20 }}>
                       <div className="rated-label">
-                        {movie.type === "tv" && detailHasSeasonScores
-                          ? `Whole-show rating ${formatScore(Number(myShowRating))} saved ✓`
-                          : "Your rating saved ✓"}
+                        {seasonDerivedShowScore != null
+                          ? `Show rating ${formatScore(seasonDerivedShowScore)} saved ✓`
+                          : movie.type === "tv" && detailHasSeasonScores
+                            ? `Whole-show rating ${formatScore(Number(myShowRating))} saved ✓`
+                            : "Your rating saved ✓"}
                       </div>
                       {hasPersonalPrediction(prediction) && <div className="rated-pred">Predicted was {formatScore(prediction.predicted)} ({formatScore(prediction.low)}–{formatScore(prediction.high)})</div>}
                       <button type="button" className="btn-full btn-full-dark detail-rate-pill" style={{ marginTop: 16, width: "100%" }}
@@ -16377,10 +16321,14 @@ export default function App() {
                         </button>
                       ) : null}
                     </div>
-                  ) : myShowRating && detailEditRating ? (
+                  ) : reviewUnlocked && detailEditRating ? (
                     <div className="detail-rate-section--slider" style={{ marginTop: 20 }}>
                       <div className="d-rate-label">
-                        {detailClearRatingConfirm ? "Clear your rating?" : "Update your rating"}
+                        {detailClearRatingConfirm
+                          ? "Clear your rating?"
+                          : seasonDerivedShowScore != null && myShowRating == null
+                            ? "Rate the whole show (optional)"
+                            : "Update your rating"}
                       </div>
                       {detailClearRatingConfirm ? (
                         <div className="detail-clear-rating-confirm">
@@ -16443,7 +16391,7 @@ export default function App() {
                                 maxLength={REVIEW_MAX_CHARS}
                                 value={detailReviewDraft}
                                 placeholder="Your review"
-                                disabled={detailReviewBusy}
+                                disabled={detailReviewBusy || !reviewUnlocked}
                                 onChange={(e) => setDetailReviewDraft(e.target.value)}
                               />
                               <ReviewAgreement />
@@ -16452,7 +16400,7 @@ export default function App() {
                                 <button
                                   type="button"
                                   className="btn-full btn-full-gold"
-                                  disabled={detailReviewBusy || !myShowRating || Boolean(reviewBodyError(detailReviewDraft)) || reviewUnchanged}
+                                  disabled={detailReviewBusy || !reviewUnlocked || Boolean(reviewBodyError(detailReviewDraft)) || reviewUnchanged}
                                   onClick={() => { void submitDetailReview(); }}
                                 >
                                   {detailReviewBusy ? "Saving…" : "Save new"}
@@ -16490,17 +16438,19 @@ export default function App() {
                                 <button type="button" className="btn-full btn-full-dark" disabled={detailReviewBusy} onClick={closeRateTabs}>
                                   Cancel
                                 </button>
-                                <button
-                                  type="button"
-                                  className="btn-full-danger"
-                                  disabled={!user || detailReviewBusy}
-                                  onClick={() => {
-                                    setDetailClearRatingConfirm(true);
-                                    setDetailClearRatingErr("");
-                                  }}
-                                >
-                                  Clear rating
-                                </button>
+                                {myShowRating != null ? (
+                                  <button
+                                    type="button"
+                                    className="btn-full-danger"
+                                    disabled={!user || detailReviewBusy}
+                                    onClick={() => {
+                                      setDetailClearRatingConfirm(true);
+                                      setDetailClearRatingErr("");
+                                    }}
+                                  >
+                                    Clear rating
+                                  </button>
+                                ) : null}
                               </div>
                             </>
                           )}
@@ -16508,11 +16458,8 @@ export default function App() {
                         </>
                       )}
                     </div>
-                  ) : !myShowRating ? (
+                  ) : !reviewUnlocked ? (
                     <div className="detail-rate-section--slider" style={{ marginTop: 20 }}>
-                      {movie.type === "tv" && detailHasSeasonScores ? (
-                        <div className="d-rate-label d-rate-label--sentence">Rate the whole show (optional)</div>
-                      ) : null}
                       <div className="detail-rate-pills">
                         <button type="button" className="btn-full btn-full-gold detail-rate-pill" onClick={openRateTabs}>
                           Submit your rating & review
@@ -16539,19 +16486,20 @@ export default function App() {
                                 maxLength={REVIEW_MAX_CHARS}
                                 value={detailReviewDraft}
                                 placeholder="Your review"
-                                disabled={detailReviewBusy}
-                                onChange={(e) => setDetailReviewDraft(e.target.value)}
+                                disabled
+                                readOnly
+                                aria-disabled="true"
                               />
+                              <p className="detail-clear-rating-err">Save a rating first.</p>
                               <ReviewAgreement />
                               <div className="review-count">{REVIEW_MAX_CHARS - detailReviewDraft.length} left</div>
                               <div className="d-actions detail-rate-actions">
                                 <button
                                   type="button"
                                   className="btn-full btn-full-gold"
-                                  disabled={!detailTouched || detailReviewBusy || !reviewDraftTrimmed}
-                                  onClick={() => { void submitDetailScore(); }}
+                                  disabled
                                 >
-                                  {detailReviewBusy ? "Saving…" : "Save"}
+                                  Save
                                 </button>
                                 <button type="button" className="btn-full btn-full-dark" disabled={detailReviewBusy} onClick={closeRateTabs}>
                                   Cancel
@@ -16613,8 +16561,28 @@ export default function App() {
                   <div className="detail-people-panel">
                     <h2 className="d-overview-heading d-overview-heading--panel">Cast</h2>
                     <p className="detail-people-panel-body">{detailMeta.castLine}</p>
+                    <FullCastCrew
+                      key={movie.id}
+                      embedded
+                      movieTitle={movie.title}
+                      mediaType={movie.type === "tv" ? "tv" : "movie"}
+                      currentTmdbId={movie.tmdbId}
+                      credits={detailCredits}
+                      fetchTmdb={fetchTMDB}
+                      onOpenTitle={openDetail}
+                    />
                   </div>
-                ) : null}
+                ) : (
+                  <FullCastCrew
+                    key={movie.id}
+                    movieTitle={movie.title}
+                    mediaType={movie.type === "tv" ? "tv" : "movie"}
+                    currentTmdbId={movie.tmdbId}
+                    credits={detailCredits}
+                    fetchTmdb={fetchTMDB}
+                    onOpenTitle={openDetail}
+                  />
+                )}
                 {detailMeta.leadHeading && detailMeta.leadNamesLine ? (
                   <div className="detail-people-panel">
                     <h2 className="d-overview-heading d-overview-heading--panel">{detailMeta.leadHeading}</h2>
@@ -16667,12 +16635,9 @@ export default function App() {
                         seasons={detailSeasons}
                         showPoster={movie.poster}
                         seasonScores={detailSeasonScores}
-                        seasonReviews={seasonReviewMap}
                         canRate={Boolean(user)}
                         onSave={(n, score) => saveSeasonRating(movie, n, score)}
                         onClear={(n) => clearSeasonRating(movie, n)}
-                        onSaveReview={(n, text) => saveMyReview(movie, n, text)}
-                        onClearReview={(n) => clearMyReview(movie, n)}
                       />
                     )}
                   </div>

@@ -1,32 +1,23 @@
 /**
- * Rasterizes public/cinemastro-pwa-icon.svg to PNGs for apple-touch-icon and manifest.
- * Run after changing the master SVG: node scripts/generate-pwa-touch-icons.mjs
+ * Resizes the squared reel (assets/icon-only.png) for the install icon.
+ * Run `npm run icons:app` first if that 1024 master is missing.
  */
-import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { Resvg } from "@resvg/resvg-js";
+import sharp from "sharp";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(__dirname, "..");
-const svgPath = path.join(root, "public", "cinemastro-pwa-icon.svg");
-const svg = fs.readFileSync(svgPath, "utf8");
+const sourcePath = path.join(root, "assets", "icon-only.png");
 
 const sizes = [
   { file: "apple-touch-icon.png", size: 180 },
   { file: "pwa-icon-192.png", size: 192 },
+  { file: "pwa-icon-512.png", size: 512 },
 ];
 
 for (const { file, size } of sizes) {
-  const resvg = new Resvg(svg, {
-    fitTo: {
-      mode: "width",
-      value: size,
-    },
-  });
-  const out = resvg.render();
-  const png = out.asPng();
   const dest = path.join(root, "public", file);
-  fs.writeFileSync(dest, png);
+  await sharp(sourcePath).resize(size, size).png().toFile(dest);
   console.log("Wrote", path.relative(root, dest), `(${size}×${size})`);
 }

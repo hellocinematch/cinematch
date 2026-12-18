@@ -1,37 +1,64 @@
 /**
- * Native app icons from public/cinemastro-pwa-icon.svg (same master as PWA).
- * Writes assets/icon-only.png then runs @capacitor/assets for iOS + Android.
+ * Native app icons from Logos/New Logo/LogoOnly.png.
+ * Pads that reel to a square, writes assets/icon-only.png, then runs
+ * @capacitor/assets for iOS + Android. Does not change the splash.
  */
-import { mkdirSync, readFileSync, writeFileSync, copyFileSync, readdirSync } from "node:fs";
+import { mkdirSync, copyFileSync, readdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { Resvg } from "@resvg/resvg-js";
+import sharp from "sharp";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(__dirname, "..");
-const svgPath = path.join(root, "public", "cinemastro-pwa-icon.svg");
+const sourcePath = path.join(root, "Logos/New Logo/LogoOnly.png");
 const assetsDir = path.join(root, "assets");
 const iconOnlyPath = path.join(assetsDir, "icon-only.png");
 const ICON_PX = 1024;
-const BG = "#0a0a0a";
+const BG = "#000000";
 
-const svg = readFileSync(svgPath, "utf8");
 mkdirSync(assetsDir, { recursive: true });
 
-const resvg = new Resvg(svg, {
-  fitTo: { mode: "width", value: ICON_PX },
-});
-writeFileSync(iconOnlyPath, resvg.render().asPng());
+const meta = await sharp(sourcePath).metadata();
+const side = Math.max(meta.width, meta.height);
+const left = Math.floor((side - meta.width) / 2);
+const right = side - meta.width - left;
+const top = Math.floor((side - meta.height) / 2);
+const bottom = side - meta.height - top;
+
+const squared = await sharp(sourcePath)
+  .extend({
+    top,
+    bottom,
+    left,
+    right,
+    background: BG,
+  })
+  .flatten({ background: BG })
+  .png()
+  .toBuffer();
+
+await sharp(squared)
+  .resize(ICON_PX, ICON_PX, { fit: "fill" })
+  .png()
+  .toFile(iconOnlyPath);
 console.log("Wrote", path.relative(root, iconOnlyPath), `(${ICON_PX}×${ICON_PX})`);
+
+await sharp(iconOnlyPath)
+  .resize(512, 512)
+  .png()
+  .toFile(path.join(assetsDir, "play-icon-512.png"));
+console.log("Wrote assets/play-icon-512.png (512×512)");
 
 const args = [
   "@capacitor/assets",
   "generate",
   "--ios",
   "--android",
-  `--iconBackgroundColor=${BG}`,
-  `--iconBackgroundColorDark=${BG}`,
+  "--iconBackgroundColor",
+  BG,
+  "--iconBackgroundColorDark",
+  BG,
 ];
 const run = spawnSync("npx", args, { cwd: root, stdio: "inherit", shell: process.platform === "win32" });
 if (run.status !== 0) {

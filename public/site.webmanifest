@@ -15,10 +15,10 @@
       "purpose": "any"
     },
     {
-      "src": "/cinemastro-pwa-icon.svg",
-      "type": "image/svg+xml",
-      "sizes": "any",
-      "purpose": "any maskable"
+      "src": "/pwa-icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any"
     }
   ]
 }
