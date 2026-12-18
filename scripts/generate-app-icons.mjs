@@ -1,5 +1,5 @@
 /**
- * Native app icons from Logos/New Logo/LogoOnly.png.
+ * Native app icons from Logos/New Logo/LogoNoBox.png.
  * Pads that reel to a square, writes assets/icon-only.png, then runs
  * @capacitor/assets for iOS + Android. Does not change the splash.
  */
@@ -11,7 +11,7 @@ import sharp from "sharp";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(__dirname, "..");
-const sourcePath = path.join(root, "Logos/New Logo/LogoOnly.png");
+const sourcePath = path.join(root, "Logos/New Logo/LogoNoBox.png");
 const assetsDir = path.join(root, "assets");
 const iconOnlyPath = path.join(assetsDir, "icon-only.png");
 const ICON_PX = 1024;

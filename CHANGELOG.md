@@ -1,5 +1,17 @@
 # Changelog
 
+## 7.0.196
+
+- **Actor sheet:** Known for slides sideways to the rest of the eight posters. When more titles exist, **More on TMDB** opens that actor’s page over the app, and **Done** returns to the same sheet.
+
+## 7.0.195
+
+- **App icon:** The home-screen icon is the film reel with no gold box around it.
+
+## 7.0.194
+
+- **New this week — United States:** The top picture and New to Streaming keep English titles on Netflix, Prime Video, Hulu, Disney+, Apple TV+, Peacock, Paramount+, Max, Starz, or AMC+. New in Theaters is unchanged. Edge **`new-this-week-catalog` `1.1.0`**.
+
 ## 7.0.193
 
 - **Name:** The welcome page, the signed-out weekend page, About, the startup screen, and the join card use the same gold **CINEMASTRO** name as the top bar.

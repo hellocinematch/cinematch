@@ -3,6 +3,7 @@
  * The six-name sentence and the Director line stay on the title.
  */
 
+import { Browser } from "@capacitor/browser";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -204,7 +205,7 @@ function knownForTitles(raw, currentTmdbId, mediaType) {
     merged.push({ ...row, type, title, tmdbId: id });
   }
   merged.sort((a, b) => (Number(b.popularity) || 0) - (Number(a.popularity) || 0));
-  return merged.slice(0, KNOWN_FOR_CAP).map((row) => {
+  const titles = merged.slice(0, KNOWN_FOR_CAP).map((row) => {
     const date = row.release_date || row.first_air_date || "";
     return {
       id: `${row.type}-${row.tmdbId}`,
@@ -226,6 +227,16 @@ function knownForTitles(raw, currentTmdbId, mediaType) {
       originCountries: [],
     };
   });
+  return { titles, hasMore: merged.length > KNOWN_FOR_CAP };
+}
+
+async function openPersonOnTmdb(personId) {
+  const url = `https://www.themoviedb.org/person/${personId}`;
+  try {
+    await Browser.open({ url });
+  } catch {
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
 }
 
 function Face({ src, name, className }) {
@@ -315,11 +326,13 @@ function ArtistSheet({ person, mediaType, currentTmdbId, fetchTmdb, onClose, onO
           setFailed(true);
           return;
         }
+        const picked = knownForTitles(raw, currentTmdbId, mediaType);
         const next = {
           name: cleanName(raw.name) || person.name,
           photo: profileUrl(raw.profile_path, "w342") || person.photo,
           biography: cleanName(raw.biography),
-          knownFor: knownForTitles(raw, currentTmdbId, mediaType),
+          knownFor: picked.titles,
+          hasMore: picked.hasMore,
         };
         rememberPerson(person.id, next);
         setLoaded(next);
@@ -377,6 +390,15 @@ function ArtistSheet({ person, mediaType, currentTmdbId, fetchTmdb, onClose, onO
                   )}
                 </button>
               ))}
+              {info.hasMore && person.id != null ? (
+                <button
+                  type="button"
+                  className="cast-crew-poster cast-crew-tmdb-more"
+                  onClick={() => openPersonOnTmdb(person.id)}
+                >
+                  More on TMDB
+                </button>
+              ) : null}
             </div>
           </div>
         ) : null}

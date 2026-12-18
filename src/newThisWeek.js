@@ -15,6 +15,24 @@ const INDIA_LANGS = ["hi", "ta", "te", "ml", "kn", "bn", "mr", "pa", "gu", "or",
 const INDIA_LANG_SET = new Set(INDIA_LANGS);
 const ROW_CAP = 12;
 const PIN_KEY = "cinemastro_new_this_week_feature";
+/** United States weekend streaming. Same services as the Streaming page. */
+const US_MAJOR_SERVICE_LABELS = new Set([
+  "Netflix",
+  "Prime Video",
+  "Hulu",
+  "Disney+",
+  "Apple TV+",
+  "Peacock",
+  "Paramount+",
+  "Max",
+  "Starz",
+  "AMC+",
+]);
+const US_MAJOR_PROVIDER_IDS = [8, 9, 15, 337, 350, 386, 531, 1899, 43, 34];
+
+function isUsMajorEnglish(title) {
+  return String(title?.language || "").toLowerCase() === "en" && US_MAJOR_SERVICE_LABELS.has(title?.where);
+}
 
 function localIso(date) {
   const y = date.getFullYear();
@@ -284,8 +302,11 @@ export async function loadNewThisWeekCatalog({
   const week = releaseWeekBounds(edition);
   const streamWindow = market === "IN" ? indiaStreamingBounds(edition, date) : week;
   const indiaOnly = market === "IN" ? `&with_original_language=${INDIA_LANGS.join("|")}` : "";
-  const movieStream = `/discover/movie?language=en-US&sort_by=popularity.desc&region=${market}&watch_region=${market}&with_watch_monetization_types=flatrate&primary_release_date.gte=${streamWindow.gte}&primary_release_date.lte=${streamWindow.lte}${indiaOnly}`;
-  const tvStream = `/discover/tv?language=en-US&sort_by=popularity.desc&watch_region=${market}&with_watch_monetization_types=flatrate&first_air_date.gte=${streamWindow.gte}&first_air_date.lte=${streamWindow.lte}${indiaOnly}`;
+  const usOnly = market === "US"
+    ? `&with_original_language=en&with_watch_providers=${US_MAJOR_PROVIDER_IDS.join("|")}`
+    : "";
+  const movieStream = `/discover/movie?language=en-US&sort_by=popularity.desc&region=${market}&watch_region=${market}&with_watch_monetization_types=flatrate&primary_release_date.gte=${streamWindow.gte}&primary_release_date.lte=${streamWindow.lte}${indiaOnly}${usOnly}`;
+  const tvStream = `/discover/tv?language=en-US&sort_by=popularity.desc&watch_region=${market}&with_watch_monetization_types=flatrate&first_air_date.gte=${streamWindow.gte}&first_air_date.lte=${streamWindow.lte}${indiaOnly}${usOnly}`;
   const wide = `/discover/movie?language=en-US&sort_by=popularity.desc&region=${market}&with_release_type=3&primary_release_date.gte=${week.gte}&primary_release_date.lte=${week.lte}${indiaOnly}`;
   const limited = `/discover/movie?language=en-US&sort_by=popularity.desc&region=${market}&with_release_type=2&primary_release_date.gte=${week.gte}&primary_release_date.lte=${week.lte}${indiaOnly}`;
   const [movieRaw, tvRaw, wideRaw, limitedRaw] = await Promise.all([
@@ -305,10 +326,15 @@ export async function loadNewThisWeekCatalog({
     theaters.push(title);
   }
   const keepForMarket = (title) => market !== "IN" || INDIA_LANG_SET.has(String(title.language || "").toLowerCase());
-  const streaming = [
+  let streaming = [
     ...collect(movieRaw, "movie", "streaming", false, streamWindow.gte, streamWindow.lte),
     ...collect(tvRaw, "tv", "streaming", false, streamWindow.gte, streamWindow.lte),
   ].filter((title) => keepForMarket(title) && !theaterIds.has(title.id));
+  if (market === "US") {
+    streaming = streaming.filter((title) => String(title.language || "").toLowerCase() === "en");
+    await attachStreamingServices(streaming, market, services, fetchTmdb);
+    streaming = streaming.filter((title) => US_MAJOR_SERVICE_LABELS.has(title.where));
+  }
   for (const title of streaming) {
     title.inWeek = title.releaseDate >= week.gte && title.releaseDate <= week.lte;
   }
@@ -331,7 +357,7 @@ export async function loadNewThisWeekCatalog({
   }
   streamingRow.sort(byMarket);
   theaterRow.sort(byMarket);
-  await attachStreamingServices(streamingRow, market, services, fetchTmdb);
+  if (market !== "US") await attachStreamingServices(streamingRow, market, services, fetchTmdb);
   return {
     edition,
     streaming: streamingRow,
@@ -348,7 +374,9 @@ export async function loadNewThisWeekCatalog({
 export function presentNewThisWeekCatalog(catalog, languageFirst = []) {
   const market = catalog?.region === "IN" || catalog?.region === "CA" ? catalog.region : "US";
   const byMarket = market === "IN" ? compareIndiaRelease(languageFirst) : compareReleaseDesc;
-  const streaming = (catalog?.streaming || []).map((title) => ({ ...title, lead: false }));
+  const streaming = (catalog?.streaming || [])
+    .filter((title) => market !== "US" || isUsMajorEnglish(title))
+    .map((title) => ({ ...title, lead: false }));
   const theaters = (catalog?.theaters || []).map((title) => ({ ...title, lead: false }));
   streaming.sort(byMarket);
   theaters.sort(byMarket);

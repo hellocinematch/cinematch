@@ -12,7 +12,7 @@ const corsHeaders: Record<string, string> = {
 };
 
 const EDGE_FUNCTION_SLUG = "new-this-week-catalog";
-const EDGE_FUNCTION_VERSION = "1.0.0";
+const EDGE_FUNCTION_VERSION = "1.1.0";
 
 const TMDB_BASE = "https://api.themoviedb.org/3";
 const TALK_NEWS = new Set([10763, 10767]);
@@ -56,6 +56,13 @@ const SERVICES: Record<string, { id: number; label: string }[]> = {
 };
 
 type Market = "US" | "IN" | "CA";
+
+const US_SERVICE_LABELS = new Set(SERVICES.US.map((service) => service.label));
+
+/** United States streaming on the weekend page: English, and one of the major services. */
+function isUsMajorEnglish(title: { language?: string; where?: string }): boolean {
+  return String(title.language || "").toLowerCase() === "en" && US_SERVICE_LABELS.has(String(title.where || ""));
+}
 
 type Title = {
   id: string;
@@ -239,8 +246,11 @@ async function attachWhere(titles: Title[], region: Market, token: string): Prom
 
 async function buildCatalog(token: string, market: Market, weekGte: string, weekLte: string, streamGte: string, streamLte: string): Promise<{ streaming: Title[]; theaters: Title[]; fetched: boolean }> {
   const indiaOnly = market === "IN" ? `&with_original_language=${INDIA_LANGS.join("|")}` : "";
-  const movieStream = `/discover/movie?language=en-US&sort_by=popularity.desc&region=${market}&watch_region=${market}&with_watch_monetization_types=flatrate&primary_release_date.gte=${streamGte}&primary_release_date.lte=${streamLte}${indiaOnly}`;
-  const tvStream = `/discover/tv?language=en-US&sort_by=popularity.desc&watch_region=${market}&with_watch_monetization_types=flatrate&first_air_date.gte=${streamGte}&first_air_date.lte=${streamLte}${indiaOnly}`;
+  const usOnly = market === "US"
+    ? `&with_original_language=en&with_watch_providers=${SERVICES.US.map((service) => service.id).join("|")}`
+    : "";
+  const movieStream = `/discover/movie?language=en-US&sort_by=popularity.desc&region=${market}&watch_region=${market}&with_watch_monetization_types=flatrate&primary_release_date.gte=${streamGte}&primary_release_date.lte=${streamLte}${indiaOnly}${usOnly}`;
+  const tvStream = `/discover/tv?language=en-US&sort_by=popularity.desc&watch_region=${market}&with_watch_monetization_types=flatrate&first_air_date.gte=${streamGte}&first_air_date.lte=${streamLte}${indiaOnly}${usOnly}`;
   const wide = `/discover/movie?language=en-US&sort_by=popularity.desc&region=${market}&with_release_type=3&primary_release_date.gte=${weekGte}&primary_release_date.lte=${weekLte}${indiaOnly}`;
   const limited = `/discover/movie?language=en-US&sort_by=popularity.desc&region=${market}&with_release_type=2&primary_release_date.gte=${weekGte}&primary_release_date.lte=${weekLte}${indiaOnly}`;
   const [movieRaw, tvRaw, wideRaw, limitedRaw] = await Promise.all([
@@ -261,19 +271,26 @@ async function buildCatalog(token: string, market: Market, weekGte: string, week
     theaters.push(title);
   }
   const keep = (title: Title) => market !== "IN" || INDIA_LANG_SET.has(title.language.toLowerCase());
-  const streaming = [
+  let streaming = [
     ...collect(movieRaw.items, "movie", "streaming", false, streamGte, streamLte),
     ...collect(tvRaw.items, "tv", "streaming", false, streamGte, streamLte),
   ].filter((title) => keep(title) && !theaterIds.has(title.id));
+  if (market === "US") {
+    streaming = streaming.filter((title) => title.language.toLowerCase() === "en");
+  }
   for (const title of streaming) {
     title.inWeek = title.releaseDate >= weekGte && title.releaseDate <= weekLte;
   }
   const theaterKept = theaters.filter(keep);
-  streaming.sort(byRelease);
   theaterKept.sort(byRelease);
-  const streamingRow = capWithLead(streaming);
   const theaterRow = capWithLead(theaterKept);
-  await attachWhere(streamingRow, market, token);
+  if (market === "US") {
+    await attachWhere(streaming, market, token);
+    streaming = streaming.filter((title) => US_SERVICE_LABELS.has(title.where));
+  }
+  streaming.sort(byRelease);
+  const streamingRow = capWithLead(streaming);
+  if (market !== "US") await attachWhere(streamingRow, market, token);
   return { streaming: streamingRow, theaters: theaterRow, fetched };
 }
 
@@ -312,12 +329,28 @@ Deno.serve(async (req: Request) => {
       .eq("region", market)
       .maybeSingle();
     if (!existing.error && existing.data && Array.isArray(existing.data.streaming) && Array.isArray(existing.data.theaters)) {
+      let streaming = existing.data.streaming as Title[];
+      const theaters = existing.data.theaters as Title[];
+      if (market === "US" && streaming.some((title) => !isUsMajorEnglish(title))) {
+        const built = await buildCatalog(tmdbToken, market, weekGte, weekLte, streamGte, streamLte);
+        if (built.fetched) {
+          const updated = await admin
+            .from("new_this_week_catalog")
+            .update({ streaming: built.streaming })
+            .eq("edition_key", editionKey)
+            .eq("region", market);
+          if (updated.error) console.error("new-this-week-catalog refresh", updated.error.message);
+          streaming = built.streaming;
+        } else {
+          streaming = streaming.filter((title) => isUsMajorEnglish(title));
+        }
+      }
       return jsonResponse({
         ok: true,
         region: market,
         edition_key: editionKey,
-        streaming: existing.data.streaming,
-        theaters: existing.data.theaters,
+        streaming,
+        theaters,
         saved: true,
       });
     }
