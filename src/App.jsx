@@ -4728,6 +4728,7 @@ export default function App() {
 
   /** When set, opening title detail from Discover returns to `circle-detail` after rating/back (see `openDetail`). */
   const rateTitleReturnCircleIdRef = useRef(null);
+  const ratingSaveFollowUpRef = useRef("none");
   /** Recent strip: horizontal scroller, newest title ref (for “center on land”), add CTA when empty, skip re-center after “load more”. */
   const circleRecentStripRef = useRef(null);
   const circleRecentNewestRef = useRef(null);
@@ -8963,7 +8964,9 @@ export default function App() {
     const skipPublishModal = options.skipPublishModal === true;
     const pendingNavigate = options.pendingNavigate ?? "none";
     const navigateDelayMs = options.navigateDelayMs ?? 800;
+    const deferNavigate = options.deferNavigate === true;
     const hadRating = userRatings[movieId] != null;
+    ratingSaveFollowUpRef.current = "none";
 
     setUserShowRatings(prev => ({ ...prev, [movieId]: score }));
     setUserRatings(prev => ({
@@ -9011,6 +9014,7 @@ export default function App() {
         pendingNavigate,
         defaultCircleIds: [...new Set(defaults)],
       });
+      ratingSaveFollowUpRef.current = "modal";
       return true;
     }
 
@@ -9033,6 +9037,10 @@ export default function App() {
       }
     }
 
+    if (pendingNavigate === "back" && deferNavigate) {
+      ratingSaveFollowUpRef.current = "navigate";
+      return true;
+    }
     if (pendingNavigate === "back") {
       setTimeout(() => goBack(), navigateDelayMs);
     }
@@ -16071,6 +16079,7 @@ export default function App() {
           setDetailReviewErr("");
           setDetailReviewBusy(true);
           try {
+            const savingReview = !updatingRating && Boolean(reviewDraftTrimmed);
             const ok = updatingRating
               ? await addRating(movie.id, detailRating, {
                 skipPublishModal: true,
@@ -16080,16 +16089,24 @@ export default function App() {
                 pendingNavigate: "back",
                 navigateDelayMs: 800,
                 afterDetailSubmit: true,
+                deferNavigate: savingReview,
               });
             if (!ok) {
               setDetailReviewErr("Could not save rating.");
               return;
             }
-            if (!updatingRating && reviewDraftTrimmed) {
+            if (savingReview) {
               try {
                 await saveMyReview(movie, null, reviewDraftTrimmed);
               } catch (e) {
                 setDetailReviewErr(e?.message || "Could not save review.");
+                setDetailEditRating(true);
+                setDetailRateOpen(false);
+                setDetailRateTab("review");
+                return;
+              }
+              if (ratingSaveFollowUpRef.current === "navigate") {
+                setTimeout(() => goBack(), 800);
               }
             }
             setDetailRateOpen(false);
@@ -16486,20 +16503,22 @@ export default function App() {
                                 maxLength={REVIEW_MAX_CHARS}
                                 value={detailReviewDraft}
                                 placeholder="Your review"
-                                disabled
-                                readOnly
-                                aria-disabled="true"
+                                disabled={!detailTouched || detailReviewBusy}
+                                readOnly={!detailTouched}
+                                aria-disabled={!detailTouched}
+                                onChange={(e) => { if (detailTouched) setDetailReviewDraft(e.target.value); }}
                               />
-                              <p className="detail-clear-rating-err">Save a rating first.</p>
+                              {!detailTouched ? <p className="detail-clear-rating-err">Select a rating first.</p> : null}
                               <ReviewAgreement />
                               <div className="review-count">{REVIEW_MAX_CHARS - detailReviewDraft.length} left</div>
                               <div className="d-actions detail-rate-actions">
                                 <button
                                   type="button"
                                   className="btn-full btn-full-gold"
-                                  disabled
+                                  disabled={!detailTouched || detailReviewBusy || Boolean(reviewBodyError(detailReviewDraft))}
+                                  onClick={() => { void submitDetailScore(); }}
                                 >
-                                  Save
+                                  {detailReviewBusy ? "Saving…" : "Save"}
                                 </button>
                                 <button type="button" className="btn-full btn-full-dark" disabled={detailReviewBusy} onClick={closeRateTabs}>
                                   Cancel

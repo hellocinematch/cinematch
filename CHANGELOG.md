@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.0.198
+
+- **Review:** After a rating is selected, the review can be written. Save stores that rating first, then the review. With no rating selected, the box says **Select a rating first.**
+
 ## 7.0.197
 
 - **Actor sheet:** A sideways swipe on Known for is no longer cancelled on iPhone Safari.
