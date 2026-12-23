@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.0.199
+
+- **Keyboard:** On iPhone, the keyboard no longer covers New circle, Edit circle, display name, delete-account confirm, or the other entry fields. The sheet lifts, and the focused field stays in view.
+
 ## 7.0.198
 
 - **Review:** After a rating is selected, the review can be written. Save stores that rating first, then the review. With no rating selected, the box says **Select a rating first.**
