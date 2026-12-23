@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.0.200
+
+- **Sign in on iPhone:** The keyboard no longer covers the password field or the gold button on Sign in, Create account, and Reset password.
+
 ## 7.0.199
 
 - **Keyboard:** On iPhone, the keyboard no longer covers New circle, Edit circle, display name, delete-account confirm, or the other entry fields. The sheet lifts, and the focused field stays in view.

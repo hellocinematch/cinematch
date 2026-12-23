@@ -156,9 +156,11 @@
   .btn-ghost { background:transparent; color:#888; border:1px solid #333; padding:14px 48px; font-family:'DM Sans',sans-serif; font-size:14px; cursor:pointer; border-radius:2px; margin-top:12px; transition:all 0.2s; width:220px; }
   .btn-ghost:hover { border-color:#666; color:#ccc; }
 
-  .auth { flex:1 1 auto; min-height:0; height:auto; max-height:100%; display:flex; flex-direction:column; justify-content:flex-start; align-items:center; padding:calc(env(safe-area-inset-top, 0px) + 64px) 32px calc(max(28px, env(safe-area-inset-bottom, 0px)) + var(--auth-keyboard, 0px)); animation:fadeIn 0.5s ease; box-sizing:border-box; width:100%; max-width:100%; min-width:0; overflow-x:hidden; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+  .auth { position:relative; flex:1 1 auto; min-height:0; height:auto; max-height:100%; display:flex; flex-direction:column; justify-content:flex-start; align-items:center; padding:calc(env(safe-area-inset-top, 0px) + 64px) 32px calc(max(28px, env(safe-area-inset-bottom, 0px)) + var(--auth-keyboard, 0px)); animation:fadeIn 0.5s ease; box-sizing:border-box; width:100%; max-width:100%; min-width:0; overflow-x:hidden; overflow-y:auto; -webkit-overflow-scrolling:touch; }
   .auth-inner { width:100%; max-width:min(100%, 400px); min-width:0; margin-top:auto; margin-bottom:auto; }
-  .auth-back { position:absolute; top:52px; left:24px; background:none; border:none; color:#666; font-size:14px; cursor:pointer; font-family:'DM Sans',sans-serif; }
+  .auth-back { position:absolute; top:52px; left:24px; z-index:3; background:#0a0a0a; border:none; color:#666; font-size:14px; cursor:pointer; font-family:'DM Sans',sans-serif; padding:6px 4px; }
+  html.auth-keyboard-open .auth { padding-top:calc(env(safe-area-inset-top, 0px) + 88px); }
+  html.auth-keyboard-open .auth-sub { display:none; }
   .auth-back:hover { color:#ccc; }
   .auth-title { font-family:'DM Serif Display',serif; font-size:calc(32px * var(--cm-read)); color:#f0ebe0; margin-bottom:8px; }
   .circle-join-card { display:block; width:100%; height:auto; margin:0 0 20px; border-radius:12px; background:#000; }

@@ -1,8 +1,8 @@
 /**
  * The auth screen sits in a fixed shell, so the iPhone keyboard covers
- * Confirm password unless this screen scrolls the focused field clear.
- * The website uses the shrinking visual viewport. The iPhone app does not
- * resize, so it also reads the keyboard height.
+ * the password fields and the gold button unless this screen scrolls them
+ * clear. The website uses the shrinking visual viewport. The iPhone app
+ * does not resize, so it also reads the keyboard height.
  */
 
 import { Capacitor } from "@capacitor/core";
@@ -36,12 +36,35 @@ function fit(input) {
   if (!scroller) return;
   const covered = overlap();
   scroller.style.setProperty("--auth-keyboard", covered > 0 ? `${covered}px` : "0px");
+  document.documentElement.classList.toggle("auth-keyboard-open", covered > 0);
   if (covered <= 0) return;
 
   const field = input.closest(".auth-field") || input;
+  const button = scroller.querySelector(".auth-btn");
   const limit = visibleLimit() - 12;
-  const rect = field.getBoundingClientRect();
-  if (rect.bottom > limit + 2) scroller.scrollTop += rect.bottom - limit;
+  const back = scroller.querySelector(".auth-back");
+  const topLimit = Math.max(
+    scroller.getBoundingClientRect().top + 8,
+    back ? back.getBoundingClientRect().bottom + 8 : 0,
+  );
+  const room = limit - topLimit;
+
+  let fieldRect = field.getBoundingClientRect();
+  let buttonRect = button ? button.getBoundingClientRect() : null;
+  const blockTop = fieldRect.top;
+  const blockBottom = buttonRect ? Math.max(fieldRect.bottom, buttonRect.bottom) : fieldRect.bottom;
+
+  if (buttonRect && blockBottom - blockTop <= room) {
+    if (blockBottom > limit + 2) scroller.scrollTop += blockBottom - limit;
+  } else if (fieldRect.bottom > limit + 2) {
+    scroller.scrollTop += fieldRect.bottom - limit;
+  }
+
+  fieldRect = field.getBoundingClientRect();
+  if (fieldRect.top < topLimit) scroller.scrollTop -= topLimit - fieldRect.top;
+
+  fieldRect = field.getBoundingClientRect();
+  if (fieldRect.bottom > limit + 2) scroller.scrollTop += fieldRect.bottom - limit;
 }
 
 function scheduleFit() {
@@ -56,6 +79,7 @@ function scheduleFit() {
 function release(input) {
   const scroller = input?.closest?.(".auth") || document.querySelector(".auth");
   if (scroller) scroller.style.setProperty("--auth-keyboard", "0px");
+  document.documentElement.classList.remove("auth-keyboard-open");
   keyboardHeight = 0;
 }
 
