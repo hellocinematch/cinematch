@@ -2,7 +2,7 @@
 
 ## 7.0.204
 
-- **Circles — phone Recent:** On a phone, the latest poster is a little smaller so the circle top bar, Recent / All / Top, the poster, and the score, rated count, and review lines fit on one screen. The full poster stays visible. The left peek and **+** stay. Wider screens keep the current multi-poster Recent strip. All and Top are unchanged.
+- **Circles — phone Recent:** On a phone, the latest poster is sized so the circle top bar, Recent / All / Top, the poster, and the score, rated count, and review lines fit on one screen, with the review line just above the bottom icons. The full poster stays visible. The left peek stays, and **+** sits the same distance from the right edge as the peek sits from the left. Wider screens keep the current multi-poster Recent strip. All and Top are unchanged.
 
 ## 7.0.203
 

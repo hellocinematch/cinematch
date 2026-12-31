@@ -2961,21 +2961,23 @@
   .circle-recent-phone__meta .circle-review-pill {
     font-size:13px; padding:7px 10px; background:#1c3324; color:#d7eadc;
   }
-  /* Phone only: smaller 2:3 poster so circle bar, tabs, poster, and score lines fit one screen. */
+  /* Phone only: 2:3 poster sized so circle bar, tabs, poster, and score lines fit one screen,
+     with the review line just above the bottom icon bar. Desktop strip is unchanged. */
   @media (max-width: 899px) {
     .circle-recent-phone__stage { align-items:center; }
     .circle-recent-phone__latest {
       flex:0 1 auto;
       width:auto;
-      height:min(380px, calc(100dvh - 26.5rem));
-      max-width:calc(100% - 114px);
+      height:min(calc(100dvh - 26.4rem), calc((100vw - 104px) * 3 / 2));
+      max-width:calc(100% - 104px);
       aspect-ratio:2 / 3;
     }
     .circle-recent-phone__peek,
     .circle-recent-phone__add {
       align-self:center;
-      height:min(380px, calc(100dvh - 26.5rem));
+      height:min(calc(100dvh - 26.4rem), calc((100vw - 104px) * 3 / 2));
     }
+    .circle-recent-phone__add { margin-left:auto; margin-right:0; }
     .circle-recent-phone__latest img {
       object-fit:contain;
       object-position:center;
