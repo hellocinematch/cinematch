@@ -4601,6 +4601,17 @@ export default function App() {
   const [circleRecentLeftScrollHint, setCircleRecentLeftScrollHint] = useState(false);
   /** Phone Recent: index into newest-first titles. 0 is the latest title. */
   const [circleRecentPhoneIndex, setCircleRecentPhoneIndex] = useState(0);
+  const circleRecentPhoneStageRef = useRef(null);
+  const circleRecentPhoneSlideRef = useRef({
+    pointerId: null,
+    startX: 0,
+    startY: 0,
+    dx: 0,
+    dragging: false,
+    axis: null,
+    animating: false,
+    suppressClick: false,
+  });
   const [circleStripExtraMovies, setCircleStripExtraMovies] = useState(() => new Map());
   /** Bumps when {@link mergeCircleTmdbHydrateCache} runs so hydrate-id useMemo skips session-cached TMDB ids. */
   const [circleTmdbHydrateTick, setCircleTmdbHydrateTick] = useState(0);
@@ -10282,6 +10293,20 @@ export default function App() {
     setCircleRecentPhoneIndex((i) => (n <= 0 ? 0 : Math.min(Math.max(0, i), n - 1)));
   }, [circleStripPayload]);
 
+  useLayoutEffect(() => {
+    const stage = circleRecentPhoneStageRef.current;
+    if (!stage) return;
+    stage.querySelectorAll("[data-phone-slide]").forEach((el) => {
+      el.style.transition = "none";
+      el.style.transform = "";
+    });
+    const slide = circleRecentPhoneSlideRef.current;
+    slide.animating = false;
+    slide.dragging = false;
+    slide.dx = 0;
+    slide.axis = null;
+  }, [circleRecentPhoneIndex]);
+
   useEffect(() => {
     setCircleRatingsView("recent");
     setCircleGridAllPayload(null);
@@ -13715,19 +13740,106 @@ export default function App() {
                     const goNewer = () => {
                       if (phoneFocusIndex > 0) setCircleRecentPhoneIndex(phoneFocusIndex - 1);
                     };
+                    const phoneSlideReduced = () =>
+                      Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+                    const setPhoneSlideX = (x, animate) => {
+                      const stage = circleRecentPhoneStageRef.current;
+                      if (!stage) return;
+                      const motion = animate && !phoneSlideReduced() ? "transform 240ms ease" : "none";
+                      stage.querySelectorAll("[data-phone-slide]").forEach((el) => {
+                        el.style.transition = motion;
+                        el.style.transform = x ? `translateX(${x}px)` : "";
+                      });
+                    };
+                    const commitPhoneSlide = (direction) => {
+                      const slide = circleRecentPhoneSlideRef.current;
+                      const stage = circleRecentPhoneStageRef.current;
+                      if (slide.animating) return;
+                      const canMove = direction > 0 ? Boolean(olderRow || canLoadEarlier) : phoneFocusIndex > 0;
+                      if (!canMove) {
+                        setPhoneSlideX(0, true);
+                        slide.dx = 0;
+                        return;
+                      }
+                      const current = stage?.querySelector(".circle-recent-phone__latest");
+                      const incoming =
+                        direction > 0
+                          ? stage?.querySelector(
+                              ".circle-recent-phone__peek:not(.circle-recent-phone__peek--newer):not(.circle-recent-phone__peek--spacer)"
+                            )
+                          : stage?.querySelector(".circle-recent-phone__peek--newer");
+                      if (!stage || !current || !incoming) {
+                        if (direction > 0) goOlder();
+                        else goNewer();
+                        return;
+                      }
+                      slide.animating = true;
+                      const dx = slide.dx;
+                      const currentBox = current.getBoundingClientRect();
+                      const incomingBox = incoming.getBoundingClientRect();
+                      const targetX =
+                        currentBox.left + currentBox.width / 2 - dx - (incomingBox.left + incomingBox.width / 2 - dx);
+                      setPhoneSlideX(targetX, true);
+                      window.setTimeout(() => {
+                        if (direction > 0) goOlder();
+                        else goNewer();
+                      }, phoneSlideReduced() ? 0 : 240);
+                    };
                     const onPhoneStagePointerDown = (e) => {
-                      e.currentTarget.dataset.swipeX = String(e.clientX);
-                      e.currentTarget.dataset.swipeY = String(e.clientY);
+                      if (e.pointerType === "mouse" && e.button !== 0) return;
+                      const slide = circleRecentPhoneSlideRef.current;
+                      if (slide.animating) return;
+                      slide.pointerId = e.pointerId;
+                      slide.startX = e.clientX;
+                      slide.startY = e.clientY;
+                      slide.dx = 0;
+                      slide.dragging = true;
+                      slide.axis = null;
+                      slide.suppressClick = false;
+                      e.currentTarget.setPointerCapture?.(e.pointerId);
+                    };
+                    const onPhoneStagePointerMove = (e) => {
+                      const slide = circleRecentPhoneSlideRef.current;
+                      if (!slide.dragging || slide.pointerId !== e.pointerId || slide.animating) return;
+                      const dx = e.clientX - slide.startX;
+                      const dy = e.clientY - slide.startY;
+                      if (!slide.axis) {
+                        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+                        slide.axis = Math.abs(dx) >= Math.abs(dy) ? "x" : "y";
+                      }
+                      if (slide.axis !== "x") return;
+                      e.preventDefault();
+                      let next = dx;
+                      if (dx > 0 && !olderRow && !canLoadEarlier) next = dx * 0.28;
+                      if (dx < 0 && phoneFocusIndex === 0) next = dx * 0.28;
+                      slide.dx = next;
+                      slide.suppressClick = Math.abs(next) > 8;
+                      setPhoneSlideX(next, false);
                     };
                     const onPhoneStagePointerUp = (e) => {
-                      const startX = Number(e.currentTarget.dataset.swipeX);
-                      const startY = Number(e.currentTarget.dataset.swipeY);
-                      if (!Number.isFinite(startX) || !Number.isFinite(startY)) return;
-                      const dx = e.clientX - startX;
-                      const dy = e.clientY - startY;
-                      if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy)) return;
-                      if (dx > 0) goOlder();
-                      else goNewer();
+                      const slide = circleRecentPhoneSlideRef.current;
+                      if (!slide.dragging || (slide.pointerId != null && slide.pointerId !== e.pointerId)) return;
+                      slide.dragging = false;
+                      slide.pointerId = null;
+                      const dx = slide.dx;
+                      const dy = e.clientY - slide.startY;
+                      if (slide.axis !== "x" || Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy)) {
+                        slide.suppressClick = Math.abs(dx) > 8;
+                        slide.dx = 0;
+                        setPhoneSlideX(0, true);
+                        return;
+                      }
+                      slide.suppressClick = true;
+                      if (dx > 0) commitPhoneSlide(1);
+                      else commitPhoneSlide(-1);
+                    };
+                    const onPhoneStagePointerCancel = (e) => {
+                      const slide = circleRecentPhoneSlideRef.current;
+                      if (!slide.dragging || (slide.pointerId != null && slide.pointerId !== e.pointerId)) return;
+                      slide.dragging = false;
+                      slide.pointerId = null;
+                      slide.dx = 0;
+                      setPhoneSlideX(0, true);
                     };
                     const addBtn =
                       circleDetailData.status === "active" ? (
@@ -13772,15 +13884,22 @@ export default function App() {
                           </div>
                         ) : null}
                         <div
+                          ref={circleRecentPhoneStageRef}
                           className="circle-recent-phone__stage"
                           onPointerDown={onPhoneStagePointerDown}
+                          onPointerMove={onPhoneStagePointerMove}
                           onPointerUp={onPhoneStagePointerUp}
+                          onPointerCancel={onPhoneStagePointerCancel}
                         >
                           {olderRow || canLoadEarlier ? (
                             <button
                               type="button"
                               className="circle-recent-phone__peek"
-                              onClick={goOlder}
+                              data-phone-slide=""
+                              onClick={() => {
+                                if (circleRecentPhoneSlideRef.current.suppressClick) return;
+                                commitPhoneSlide(1);
+                              }}
                               disabled={canLoadEarlier && circleStripLoadingMore}
                               aria-label={
                                 olderRow
@@ -13803,12 +13922,16 @@ export default function App() {
                           )}
                           <div
                             className="circle-recent-phone__latest"
+                            data-phone-slide=""
                             tabIndex={0}
                             role="button"
                             aria-label={`${focusMovie?.title || "Title"}${
                               focusSeason.seasonNumber != null ? `, Season ${focusSeason.seasonNumber}` : ""
                             }. Open details.`}
-                            onClick={openFocus}
+                            onClick={() => {
+                              if (circleRecentPhoneSlideRef.current.suppressClick) return;
+                              openFocus();
+                            }}
                             onKeyDown={(e) => {
                               if (e.key === "Enter" || e.key === " ") {
                                 e.preventDefault();
@@ -13831,7 +13954,11 @@ export default function App() {
                             <button
                               type="button"
                               className="circle-recent-phone__peek circle-recent-phone__peek--newer"
-                              onClick={goNewer}
+                              data-phone-slide=""
+                              onClick={() => {
+                                if (circleRecentPhoneSlideRef.current.suppressClick) return;
+                                commitPhoneSlide(-1);
+                              }}
                               aria-label={`Next recent title${newerMovie?.title ? `, ${newerMovie.title}` : ""}`}
                             >
                               {newerSrc ? (

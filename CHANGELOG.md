@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.0.205
+
+- **Circles — phone Recent:** On a phone, including the iPhone safe areas and a shorter browser height, Recent keeps a large centered poster with the older title peeking on the left and the next title peeking on the right. The score, rated count, and review line stay just above the bottom icons. The latest title keeps the older peek and **+** at the end. Moving to the next title slides instead of jumping. Wider screens keep the current multi-poster Recent strip. All and Top are unchanged.
+
 ## 7.0.204
 
 - **Circles — phone Recent:** On a phone, the latest poster is sized so the circle top bar, Recent / All / Top, the poster, and the score, rated count, and review lines fit on one screen, with the review line just above the bottom icons. The full poster stays visible. Moving through the list shows the older title peeking on the left and the next title peeking on the right. **+** moves with the list and sits at the end, after the latest title. The poster and the score, rated count, and review lines are centered. Wider screens keep the current multi-poster Recent strip. All and Top are unchanged.

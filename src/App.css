@@ -2967,28 +2967,68 @@
     font-size:13px; padding:7px 10px; background:#1c3324; color:#d7eadc;
   }
   /* Phone only: 2:3 poster sized so circle bar, tabs, poster, and score lines fit one screen,
-     with the review line just above the bottom icon bar. Desktop strip is unchanged. */
+     including the phone safe areas, with the review line just above the bottom icon bar.
+     Desktop strip is unchanged. */
   @media (max-width: 899px) {
-    .circle-recent-phone__stage { align-items:center; }
-    .circle-recent-phone__latest {
-      flex:0 1 auto;
-      width:auto;
-      height:min(calc(100dvh - 26.4rem), calc((100vw - 104px) * 3 / 2));
-      max-width:calc(100% - 104px);
-      aspect-ratio:2 / 3;
-      margin-left:auto;
-      margin-right:auto;
+    .circle-recent-phone {
+      --phone-recent-poster-h: min(
+        calc(100dvh - 26.4rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)),
+        calc((100vw - 104px) * 3 / 2)
+      );
+      --phone-recent-poster-w: calc(var(--phone-recent-poster-h) * 2 / 3);
     }
+    .circle-recent-phone__stage {
+      position:relative;
+      display:block;
+      height:var(--phone-recent-poster-h);
+      touch-action:none;
+    }
+    .circle-recent-phone__latest,
     .circle-recent-phone__peek,
     .circle-recent-phone__add {
-      align-self:center;
-      height:min(calc(100dvh - 26.4rem), calc((100vw - 104px) * 3 / 2));
+      position:absolute;
+      top:0;
+      height:var(--phone-recent-poster-h);
     }
-    .circle-recent-phone__add { margin-left:0; margin-right:0; }
-    .circle-recent-phone__peek--newer { margin-left:0; }
+    .circle-recent-phone__latest {
+      left:50%;
+      z-index:1;
+      width:var(--phone-recent-poster-w);
+      max-width:calc(100% - 104px);
+      margin-left:calc(var(--phone-recent-poster-w) / -2);
+      aspect-ratio:2 / 3;
+    }
+    .circle-recent-phone__peek {
+      width:var(--phone-recent-poster-w);
+      left:calc(36px - var(--phone-recent-poster-w));
+      border-radius:0 12px 12px 0;
+    }
+    .circle-recent-phone__peek--newer {
+      left:auto;
+      right:calc(36px - var(--phone-recent-poster-w));
+      margin-left:0;
+      border-radius:12px 0 0 12px;
+    }
+    .circle-recent-phone__peek--spacer {
+      width:36px;
+      left:0;
+    }
+    .circle-recent-phone__add {
+      right:0;
+      width:52px;
+      margin-left:0;
+      margin-right:0;
+    }
+    .circle-recent-phone:has(.circle-recent-phone__add) .circle-recent-phone__latest {
+      left:calc(36px + (100% - 36px - 52px - var(--phone-recent-poster-w)) / 2);
+      margin-left:0;
+    }
     .circle-recent-phone__latest img {
       object-fit:contain;
       object-position:center;
+    }
+    .circle-recent-phone__peek img {
+      object-fit:cover;
     }
     .circle-recent-phone__meta {
       padding-left:44px;
