@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.0.203
+
+- **Circles — phone Recent:** On a phone, Recent shows the latest title as one large poster, with the previous title peeking on the left and **+** on the right. The circle score, who rated it, and the review count sit under that poster. Tapping the poster opens the title. Tapping the peek moves to the previous Recent title. Wider screens keep the current multi-poster Recent strip. All and Top are unchanged.
+
 ## 7.0.202
 
 - **Circles — saved poster path:** A saved circle title also stores its TMDB poster path. Opening the circle returns that path, so the poster can load without a TMDB title lookup. If the path is missing, the current TMDB lookup still fills the poster. SQL **`20261231180000_circle_saved_title_poster_path.sql`** is written and not applied. Do not apply it until asked.
