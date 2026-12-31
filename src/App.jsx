@@ -4599,6 +4599,8 @@ export default function App() {
   const [circleStripError, setCircleStripError] = useState("");
   /** Recent strip: more content exists to the left of current scroll (center-on-land). */
   const [circleRecentLeftScrollHint, setCircleRecentLeftScrollHint] = useState(false);
+  /** Phone Recent: index into newest-first titles. 0 is the latest title. */
+  const [circleRecentPhoneIndex, setCircleRecentPhoneIndex] = useState(0);
   const [circleStripExtraMovies, setCircleStripExtraMovies] = useState(() => new Map());
   /** Bumps when {@link mergeCircleTmdbHydrateCache} runs so hydrate-id useMemo skips session-cached TMDB ids. */
   const [circleTmdbHydrateTick, setCircleTmdbHydrateTick] = useState(0);
@@ -10270,9 +10272,15 @@ export default function App() {
 
   useEffect(() => {
     setCircleStripExtraMovies(new Map());
+    setCircleRecentPhoneIndex(0);
     circleRecentEarlierScrollPreserveRef.current = null;
     circleRecentEarlierSkipCenterOnceRef.current = false;
   }, [selectedCircleId]);
+
+  useEffect(() => {
+    const n = Array.isArray(circleStripPayload?.titles) ? circleStripPayload.titles.length : 0;
+    setCircleRecentPhoneIndex((i) => (n <= 0 ? 0 : Math.min(Math.max(0, i), n - 1)));
+  }, [circleStripPayload]);
 
   useEffect(() => {
     setCircleRatingsView("recent");
@@ -13437,6 +13445,10 @@ export default function App() {
                   );
                   const titles = Array.isArray(circleStripPayload?.titles) ? circleStripPayload.titles : [];
                   const stripTitlesOrdered = titles.length > 0 ? [...titles].reverse() : [];
+                  const phoneFocusIndex =
+                    titles.length === 0
+                      ? 0
+                      : Math.min(Math.max(0, circleRecentPhoneIndex), titles.length - 1);
                   const circleRowSeason = (row) => {
                     const sn = row.season_number != null ? Number(row.season_number) : null;
                     if (sn == null) return { seasonNumber: null, season: null };
@@ -13657,6 +13669,181 @@ export default function App() {
                       </div>
                     );
                   };
+                  const phonePosterSrc = (row, movie, size) => {
+                    const { seasonNumber, season } = circleRowSeason(row);
+                    if (seasonNumber != null) return seasonRowPosterSrc(season, movie?.poster);
+                    if (!movie?.poster) return null;
+                    return size === "detail" ? posterSrcDetail(movie.poster) : posterSrcThumb(movie.poster);
+                  };
+                  const renderPhoneRecent = () => {
+                    const focusRow = titles[phoneFocusIndex] || null;
+                    const olderRow = titles[phoneFocusIndex + 1] || null;
+                    const canLoadEarlier =
+                      !olderRow
+                      && Boolean(circleStripPayload?.has_more)
+                      && titles.length < CIRCLE_STRIP_MAX
+                      && titles.length > 0;
+                    const focusMovie = focusRow
+                      ? circleStripResolveMovie(focusRow, movieLookupById, circleStripExtraMovies)
+                      : null;
+                    const olderMovie = olderRow
+                      ? circleStripResolveMovie(olderRow, movieLookupById, circleStripExtraMovies)
+                      : null;
+                    const focusSeason = focusRow ? circleRowSeason(focusRow) : { seasonNumber: null };
+                    const predDetail = focusRow
+                      ? circleStripPredictionForDetail(focusRow.show_row ?? focusRow)
+                      : null;
+                    const distinctRaters = Number(focusRow?.distinct_circle_raters ?? 0);
+                    const openFocus = () => {
+                      if (focusMovie) openDetail(focusMovie, predDetail);
+                    };
+                    const goOlder = () => {
+                      if (olderRow) {
+                        setCircleRecentPhoneIndex(phoneFocusIndex + 1);
+                        return;
+                      }
+                      if (!canLoadEarlier || circleStripLoadingMore) return;
+                      void (async () => {
+                        await loadCircleStripMore();
+                        setCircleRecentPhoneIndex((i) => i + 1);
+                      })();
+                    };
+                    const goNewer = () => {
+                      if (phoneFocusIndex > 0) setCircleRecentPhoneIndex(phoneFocusIndex - 1);
+                    };
+                    const onPhoneStagePointerDown = (e) => {
+                      e.currentTarget.dataset.swipeX = String(e.clientX);
+                      e.currentTarget.dataset.swipeY = String(e.clientY);
+                    };
+                    const onPhoneStagePointerUp = (e) => {
+                      const startX = Number(e.currentTarget.dataset.swipeX);
+                      const startY = Number(e.currentTarget.dataset.swipeY);
+                      if (!Number.isFinite(startX) || !Number.isFinite(startY)) return;
+                      const dx = e.clientX - startX;
+                      const dy = e.clientY - startY;
+                      if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy)) return;
+                      if (dx > 0) goOlder();
+                      else goNewer();
+                    };
+                    const addBtn =
+                      circleDetailData.status === "active" ? (
+                        <button
+                          type="button"
+                          className="circle-recent-phone__add"
+                          onClick={openDiscoverFromCircleForRating}
+                          aria-label="Add a title for this circle. Opens Discover."
+                        >
+                          <span className="circle-add-rate-bubble" aria-hidden="true">+</span>
+                        </button>
+                      ) : (
+                        <div className="circle-recent-phone__add circle-recent-phone__add--spacer" aria-hidden="true" />
+                      );
+                    if (!focusRow) {
+                      return (
+                        <div className="circle-recent-phone">
+                          <div className="circle-recent-phone__stage circle-recent-phone__stage--empty">
+                            {addBtn}
+                          </div>
+                        </div>
+                      );
+                    }
+                    const focusSrc = phonePosterSrc(focusRow, focusMovie, "detail");
+                    const olderSrc = olderRow ? phonePosterSrc(olderRow, olderMovie, "thumb") : null;
+                    return (
+                      <div className="circle-recent-phone">
+                        {circleDetailShowNewActivityBar && selectedCircleId && circleDetailData.status === "active" ? (
+                          <div className="circle-recent-phone__activity" role="status" aria-live="polite">
+                            <span>New activity</span>
+                            <button
+                              type="button"
+                              className="circle-recent-phone__activity-btn"
+                              onClick={() => {
+                                setCircleRatedRefreshKey((k) => k + 1);
+                              }}
+                            >
+                              Refresh
+                            </button>
+                          </div>
+                        ) : null}
+                        <div
+                          className="circle-recent-phone__stage"
+                          onPointerDown={onPhoneStagePointerDown}
+                          onPointerUp={onPhoneStagePointerUp}
+                        >
+                          {olderRow || canLoadEarlier ? (
+                            <button
+                              type="button"
+                              className="circle-recent-phone__peek"
+                              onClick={goOlder}
+                              disabled={canLoadEarlier && circleStripLoadingMore}
+                              aria-label={
+                                olderRow
+                                  ? `Previous recent title${olderMovie?.title ? `, ${olderMovie.title}` : ""}`
+                                  : circleStripLoadingMore
+                                    ? "Loading earlier titles"
+                                    : "Load earlier titles"
+                              }
+                            >
+                              {olderSrc ? (
+                                <img src={olderSrc} alt="" />
+                              ) : (
+                                <span className="circle-recent-phone__peek-fallback" aria-hidden="true">
+                                  {canLoadEarlier ? "←" : "🎬"}
+                                </span>
+                              )}
+                            </button>
+                          ) : (
+                            <div className="circle-recent-phone__peek circle-recent-phone__peek--spacer" aria-hidden="true" />
+                          )}
+                          <div
+                            className="circle-recent-phone__latest"
+                            tabIndex={0}
+                            role="button"
+                            aria-label={`${focusMovie?.title || "Title"}${
+                              focusSeason.seasonNumber != null ? `, Season ${focusSeason.seasonNumber}` : ""
+                            }. Open details.`}
+                            onClick={openFocus}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                openFocus();
+                              }
+                            }}
+                          >
+                            <StripPosterImage
+                              src={focusSrc}
+                              title={focusMovie?.title}
+                              alt=""
+                            />
+                            {posterSeasonMark(focusSeason.seasonNumber) ? (
+                              <div className="poster-inside-meta">{posterSeasonMark(focusSeason.seasonNumber)}</div>
+                            ) : null}
+                          </div>
+                          {addBtn}
+                        </div>
+                        <div className="circle-recent-phone__meta">
+                          <CircleScoreFoot
+                            variant="strip"
+                            rated={distinctRaters}
+                            members={mc}
+                            reviewCount={circleCardReviewCount(circleReviewCounts, focusRow)}
+                            onWhoRated={() =>
+                              openWhoPublishedForCircleRow(focusRow, focusMovie?.title, focusMovie?.poster)
+                            }
+                            onOpenReviews={() => openCircleReviewsForRow(focusRow, focusMovie?.title)}
+                          >
+                            <CircleStripRingCineBelowTitle
+                              groupRating={focusRow.group_rating}
+                              attachedFoot={Boolean(formatCircleRaterOutOf(distinctRaters, mc))}
+                              onWhoPublished={() =>
+                                openWhoPublishedForCircleRow(focusRow, focusMovie?.title, focusMovie?.poster)
+                              }
+                            />
+                          </CircleScoreFoot>
+                        </div>
+                      </div>
+                    );
+                  };
                   const renderCircleAllTopListRow = (row) => {
                     const movie = circleStripResolveMovie(row, movieLookupById, circleStripExtraMovies);
                     const rowKey = circleRowKey(row);
@@ -13856,6 +14043,7 @@ export default function App() {
                             ) : (
                               <>
                                 {recentStripActiveEmptyCopy}
+                                {renderPhoneRecent()}
                                 <div className="circle-detail-recent-strip-outer">
                                   {circleRecentLeftScrollHint ? (
                                     <div
