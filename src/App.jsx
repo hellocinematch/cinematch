@@ -46,6 +46,7 @@ import {
   fetchRatingCircleShareIds,
   syncRatingCircleShares,
   addRatingCircleShares,
+  saveCircleSavedTitlePoster,
   fetchCircleTitlePublisherLines,
   fetchPublishedLinesAcrossMyCircles,
   titleCircleShareOthersCount,
@@ -3602,12 +3603,26 @@ function StartupCover({ stalled, onRetry }) {
   );
 }
 
-/** Phase C circle strip: resolve poster row from catalogue, in-flight hydrate map, or session TMDB cache. */
+/** Phase C circle strip: resolve poster row from catalogue, in-flight hydrate map, or session TMDB cache.
+ *  A saved `poster_path` can show the poster before that TMDB title lookup returns. */
 function circleStripResolveMovie(row, movieLookupById, circleStripExtraMovies) {
   const id = `${String(row.media_type)}-${Number(row.tmdb_id)}`;
-  return (
-    movieLookupById.get(id) ?? circleStripExtraMovies.get(id) ?? peekCircleTmdbHydrateCache(id) ?? null
-  );
+  const found =
+    movieLookupById.get(id) ?? circleStripExtraMovies.get(id) ?? peekCircleTmdbHydrateCache(id) ?? null;
+  if (found) return found;
+  const posterPath = typeof row?.poster_path === "string" ? row.poster_path.trim() : "";
+  if (!posterPath) return null;
+  const type = row.media_type === "tv" ? "tv" : "movie";
+  const tmdbId = Number(row.tmdb_id);
+  if (!Number.isFinite(tmdbId)) return null;
+  return {
+    id,
+    tmdbId,
+    type,
+    title: "",
+    poster: posterPath,
+    posterOnly: true,
+  };
 }
 
 /** `openDetail` prediction payload from Edge `prediction` object (null if user already rated). */
@@ -9266,6 +9281,12 @@ export default function App() {
       } else {
         await syncRatingCircleShares(ctx.movieId, selectedIds);
       }
+      const publishedMovie =
+        movieLookupById.get(ctx.movieId) ??
+        (selectedMovie?.movie?.id === ctx.movieId ? selectedMovie.movie : null);
+      if (selectedIds.length > 0) {
+        await saveCircleSavedTitlePoster(ctx.movieId, publishedMovie?.poster);
+      }
       notifyCircleBadgePush(selectedIds, { alert: true });
       const nav = ctx.pendingNavigate;
       setPublishRatingModal(null);
@@ -13641,21 +13662,26 @@ export default function App() {
                     const rowKey = circleRowKey(row);
                     const predDetail = circleStripPredictionForDetail(row.show_row ?? row);
                     const { seasonNumber, season } = circleRowSeason(row);
-                    if (!movie) {
+                    if (!movie || movie.posterOnly) {
+                      const pendingPoster = movie?.poster ? posterSrcThumb(movie.poster) : null;
                       return (
                         <div key={rowKey} className="circle-rated-list-row circle-rated-list-row--pending">
                           <div className="wl-list-thumb">
-                            <div
-                              style={{
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                height: "100%",
-                                fontSize: 22,
-                              }}
-                            >
-                              🎬
-                            </div>
+                            {pendingPoster ? (
+                              <img src={pendingPoster} alt="" loading="lazy" decoding="async" />
+                            ) : (
+                              <div
+                                style={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                  height: "100%",
+                                  fontSize: 22,
+                                }}
+                              >
+                                🎬
+                              </div>
+                            )}
                           </div>
                           <div className="wl-list-text">
                             <div className="wl-list-title">Loading…</div>

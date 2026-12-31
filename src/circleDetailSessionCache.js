@@ -179,7 +179,9 @@ export function fingerprintRecentStripPayload(payload) {
     const n = Number(t.prediction);
     return Number.isFinite(n) ? String(n) : "x";
   });
-  const ids = payload.titles.map((t) => `${t.media_type ?? ""}:${Number(t.tmdb_id)}`).join(",");
+  const ids = payload.titles
+    .map((t) => `${t.media_type ?? ""}:${Number(t.tmdb_id)}:${t.poster_path ?? ""}`)
+    .join(",");
   return [
     payload.gated ? "1" : "0",
     String(payload.total_eligible ?? ""),

@@ -299,6 +299,39 @@ export async function syncRatingCircleShares(movieId, circleIds) {
   }
 }
 
+/** TMDB poster path from a stored poster URL or bare path. Null when it is not a TMDB path. */
+export function tmdbPosterPathFromPoster(poster) {
+  if (poster == null || poster === "") return null;
+  const s = String(poster).trim();
+  if (!s) return null;
+  const cdn = s.match(/^https:\/\/image\.tmdb\.org\/t\/p\/(?:w\d+|original)(\/[^?\s]+)$/i);
+  if (cdn) return cdn[1];
+  const proxy = s.match(/^\/tmdb-images\/t\/p\/(?:w\d+|original)(\/[^?\s]+)$/i);
+  if (proxy) return proxy[1];
+  if (/^\/[^/\s][^?\s]*$/.test(s)) return s;
+  return null;
+}
+
+/**
+ * Store the poster path on saved circle titles after publish.
+ * No-op until `20261231180000_circle_saved_title_poster_path.sql` is applied.
+ */
+export async function saveCircleSavedTitlePoster(movieId, poster) {
+  const path = tmdbPosterPathFromPoster(poster);
+  if (!path) return;
+  const { media_type, tmdb_id } = parseMovieIdForShare(movieId);
+  const { error } = await supabase.rpc("save_circle_saved_title_poster", {
+    p_media_type: media_type,
+    p_tmdb_id: tmdb_id,
+    p_poster_path: path,
+  });
+  if (error) {
+    const msg = error.message || "";
+    if (msg.includes("Could not find the function") || msg.includes("schema cache")) return;
+    console.warn("Could not save circle poster path", msg);
+  }
+}
+
 /** Add shares only (no deletes). Used for “Forward” from a circle so the source circle is never removed. */
 export async function addRatingCircleShares(movieId, circleIds) {
   const {
@@ -519,7 +552,8 @@ function normalizeCircleRatedRpcPayload(data, fallbackMsg) {
 
 /** Circle rated titles: `view` recent (horizontal strip RPC), all (grid), or top (grid, cap 25).
  *  After `20261231120000_circle_saved_titles.sql`, those RPCs read `circle_saved_titles` and then
- *  calculate this circle's ratings. Edge + RPC fallback. Until that SQL is applied, the RPCs
+ *  calculate this circle's ratings. After `20261231180000_circle_saved_title_poster_path.sql`,
+ *  each title also returns `poster_path`. Edge + RPC fallback. Until that SQL is applied, the RPCs
  *  still gather titles on demand. */
 // -------------------------------------------------------------------------------------------------
 // Circle activity badges (5.6.33): per-user last_seen in DB; counts = others' rating_circle_shares
