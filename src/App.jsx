@@ -13678,6 +13678,7 @@ export default function App() {
                   const renderPhoneRecent = () => {
                     const focusRow = titles[phoneFocusIndex] || null;
                     const olderRow = titles[phoneFocusIndex + 1] || null;
+                    const newerRow = phoneFocusIndex > 0 ? titles[phoneFocusIndex - 1] || null : null;
                     const canLoadEarlier =
                       !olderRow
                       && Boolean(circleStripPayload?.has_more)
@@ -13688,6 +13689,9 @@ export default function App() {
                       : null;
                     const olderMovie = olderRow
                       ? circleStripResolveMovie(olderRow, movieLookupById, circleStripExtraMovies)
+                      : null;
+                    const newerMovie = newerRow
+                      ? circleStripResolveMovie(newerRow, movieLookupById, circleStripExtraMovies)
                       : null;
                     const focusSeason = focusRow ? circleRowSeason(focusRow) : { seasonNumber: null };
                     const predDetail = focusRow
@@ -13749,6 +13753,8 @@ export default function App() {
                     }
                     const focusSrc = phonePosterSrc(focusRow, focusMovie, "detail");
                     const olderSrc = olderRow ? phonePosterSrc(olderRow, olderMovie, "thumb") : null;
+                    const newerSrc = newerRow ? phonePosterSrc(newerRow, newerMovie, "thumb") : null;
+                    const atListEnd = phoneFocusIndex === 0;
                     return (
                       <div className="circle-recent-phone">
                         {circleDetailShowNewActivityBar && selectedCircleId && circleDetailData.status === "active" ? (
@@ -13819,7 +13825,24 @@ export default function App() {
                               <div className="poster-inside-meta">{posterSeasonMark(focusSeason.seasonNumber)}</div>
                             ) : null}
                           </div>
-                          {addBtn}
+                          {atListEnd ? (
+                            addBtn
+                          ) : (
+                            <button
+                              type="button"
+                              className="circle-recent-phone__peek circle-recent-phone__peek--newer"
+                              onClick={goNewer}
+                              aria-label={`Next recent title${newerMovie?.title ? `, ${newerMovie.title}` : ""}`}
+                            >
+                              {newerSrc ? (
+                                <img src={newerSrc} alt="" />
+                              ) : (
+                                <span className="circle-recent-phone__peek-fallback" aria-hidden="true">
+                                  🎬
+                                </span>
+                              )}
+                            </button>
+                          )}
                         </div>
                         <div className="circle-recent-phone__meta">
                           <CircleScoreFoot
