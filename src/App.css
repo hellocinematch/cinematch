@@ -2976,17 +2976,27 @@
       height:min(calc(100dvh - 26.4rem), calc((100vw - 104px) * 3 / 2));
       max-width:calc(100% - 104px);
       aspect-ratio:2 / 3;
+      margin-left:auto;
+      margin-right:auto;
     }
     .circle-recent-phone__peek,
     .circle-recent-phone__add {
       align-self:center;
       height:min(calc(100dvh - 26.4rem), calc((100vw - 104px) * 3 / 2));
     }
-    .circle-recent-phone__add { margin-left:auto; margin-right:0; }
-    .circle-recent-phone__peek--newer { margin-left:auto; }
+    .circle-recent-phone__add { margin-left:0; margin-right:0; }
+    .circle-recent-phone__peek--newer { margin-left:0; }
     .circle-recent-phone__latest img {
       object-fit:contain;
       object-position:center;
+    }
+    .circle-recent-phone__meta {
+      padding-left:44px;
+      padding-right:44px;
+    }
+    .circle-recent-phone:has(.circle-recent-phone__add) .circle-recent-phone__meta {
+      padding-left:36px;
+      padding-right:52px;
     }
   }
   .circle-recent-scroll-hint {
