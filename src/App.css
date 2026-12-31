@@ -2929,6 +2929,11 @@
   .circle-recent-phone__peek img {
     width:100%; height:100%; object-fit:cover; object-position:right center; display:block;
   }
+  .circle-recent-phone__peek--newer {
+    border-radius:12px 0 0 12px;
+    margin-left:auto;
+  }
+  .circle-recent-phone__peek--newer img { object-position:left center; }
   .circle-recent-phone__peek--spacer { background:transparent; cursor:default; pointer-events:none; }
   .circle-recent-phone__peek:disabled { opacity:0.55; cursor:default; }
   .circle-recent-phone__peek-fallback { font-size:16px; color:#e8c96a; }
@@ -2960,6 +2965,39 @@
   }
   .circle-recent-phone__meta .circle-review-pill {
     font-size:13px; padding:7px 10px; background:#1c3324; color:#d7eadc;
+  }
+  /* Phone only: 2:3 poster sized so circle bar, tabs, poster, and score lines fit one screen,
+     with the review line just above the bottom icon bar. Desktop strip is unchanged. */
+  @media (max-width: 899px) {
+    .circle-recent-phone__stage { align-items:center; }
+    .circle-recent-phone__latest {
+      flex:0 1 auto;
+      width:auto;
+      height:min(calc(100dvh - 26.4rem), calc((100vw - 104px) * 3 / 2));
+      max-width:calc(100% - 104px);
+      aspect-ratio:2 / 3;
+      margin-left:auto;
+      margin-right:auto;
+    }
+    .circle-recent-phone__peek,
+    .circle-recent-phone__add {
+      align-self:center;
+      height:min(calc(100dvh - 26.4rem), calc((100vw - 104px) * 3 / 2));
+    }
+    .circle-recent-phone__add { margin-left:0; margin-right:0; }
+    .circle-recent-phone__peek--newer { margin-left:0; }
+    .circle-recent-phone__latest img {
+      object-fit:contain;
+      object-position:center;
+    }
+    .circle-recent-phone__meta {
+      padding-left:44px;
+      padding-right:44px;
+    }
+    .circle-recent-phone:has(.circle-recent-phone__add) .circle-recent-phone__meta {
+      padding-left:36px;
+      padding-right:52px;
+    }
   }
   .circle-recent-scroll-hint {
     position:absolute; left:4px; top:106px; z-index:3; transform:translateY(-50%); pointer-events:none; display:flex; align-items:center; justify-content:center;
