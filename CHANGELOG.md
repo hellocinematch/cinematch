@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.0.201
+
+- **Circles — saved title list:** Each circle keeps a saved list of its titles. Opening the circle reads that list. Circle ratings for a title are still calculated when the circle opens. The list stays current when a rating is published to or removed from a circle. SQL **`20261231120000_circle_saved_titles.sql`** is written and not applied. Do not apply it until asked.
+
 ## 7.0.200
 
 - **Sign in on iPhone:** The keyboard no longer covers the password field or the gold button on Sign in, Create account, and Reset password.
