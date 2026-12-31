@@ -517,7 +517,10 @@ function normalizeCircleRatedRpcPayload(data, fallbackMsg) {
   };
 }
 
-/** Circle rated titles: `view` recent (horizontal strip RPC), all (grid), or top (grid, cap 25). Edge + RPC fallback. */
+/** Circle rated titles: `view` recent (horizontal strip RPC), all (grid), or top (grid, cap 25).
+ *  After `20261231120000_circle_saved_titles.sql`, those RPCs read `circle_saved_titles` and then
+ *  calculate this circle's ratings. Edge + RPC fallback. Until that SQL is applied, the RPCs
+ *  still gather titles on demand. */
 // -------------------------------------------------------------------------------------------------
 // Circle activity badges (5.6.33): per-user last_seen in DB; counts = others' rating_circle_shares
 // with created_at > last_seen. See supabase/migrations/20260527120000_circle_member_last_seen.sql
