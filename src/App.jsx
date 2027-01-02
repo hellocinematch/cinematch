@@ -10296,7 +10296,7 @@ export default function App() {
   useLayoutEffect(() => {
     const stage = circleRecentPhoneStageRef.current;
     if (!stage) return;
-    stage.querySelectorAll("[data-phone-slide]").forEach((el) => {
+    stage.querySelectorAll("[data-phone-slide], .circle-recent-phone__add").forEach((el) => {
       el.style.transition = "none";
       el.style.transform = "";
     });
@@ -13844,6 +13844,7 @@ export default function App() {
                     const addBtn =
                       circleDetailData.status === "active" ? (
                         <button
+                          key="circle-recent-phone-add"
                           type="button"
                           className="circle-recent-phone__add"
                           onClick={openDiscoverFromCircleForRating}
@@ -13852,7 +13853,11 @@ export default function App() {
                           <span className="circle-add-rate-bubble" aria-hidden="true">+</span>
                         </button>
                       ) : (
-                        <div className="circle-recent-phone__add circle-recent-phone__add--spacer" aria-hidden="true" />
+                        <div
+                          key="circle-recent-phone-add"
+                          className="circle-recent-phone__add circle-recent-phone__add--spacer"
+                          aria-hidden="true"
+                        />
                       );
                     if (!focusRow) {
                       return (
@@ -13952,6 +13957,7 @@ export default function App() {
                             addBtn
                           ) : (
                             <button
+                              key="circle-recent-phone-newer"
                               type="button"
                               className="circle-recent-phone__peek circle-recent-phone__peek--newer"
                               data-phone-slide=""
