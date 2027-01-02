@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.0.206
+
+- **Circles — phone Recent:** On a phone, **+** stays at the end of the latest title after scrolling to older titles and back. Scrolling left no longer shows the plus layout and then hides it. Wider screens keep the current multi-poster Recent strip.
+
 ## 7.0.205
 
 - **Circles — phone Recent:** On a phone, including the iPhone safe areas and a shorter browser height, Recent keeps a large centered poster with the older title peeking on the left and the next title peeking on the right. The score, rated count, and review line stay just above the bottom icons. The latest title keeps the older peek and **+** at the end. Moving to the next title slides instead of jumping. Wider screens keep the current multi-poster Recent strip. All and Top are unchanged.
