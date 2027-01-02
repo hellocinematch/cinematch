@@ -1,5 +1,25 @@
 # Changelog
 
+## 7.0.205
+
+- **Circles — phone Recent:** On a phone, including the iPhone safe areas and a shorter browser height, Recent keeps a large centered poster with the older title peeking on the left and the next title peeking on the right. The score, rated count, and review line stay just above the bottom icons. The latest title keeps the older peek and **+** at the end. Moving to the next title slides instead of jumping. Wider screens keep the current multi-poster Recent strip. All and Top are unchanged.
+
+## 7.0.204
+
+- **Circles — phone Recent:** On a phone, the latest poster is sized so the circle top bar, Recent / All / Top, the poster, and the score, rated count, and review lines fit on one screen, with the review line just above the bottom icons. The full poster stays visible. Moving through the list shows the older title peeking on the left and the next title peeking on the right. **+** moves with the list and sits at the end, after the latest title. The poster and the score, rated count, and review lines are centered. Wider screens keep the current multi-poster Recent strip. All and Top are unchanged.
+
+## 7.0.203
+
+- **Circles — phone Recent:** On a phone, Recent shows the latest title as one large poster, with the previous title peeking on the left and **+** on the right. The circle score, who rated it, and the review count sit under that poster. Tapping the poster opens the title. Tapping the peek moves to the previous Recent title. Wider screens keep the current multi-poster Recent strip. All and Top are unchanged.
+
+## 7.0.202
+
+- **Circles — saved poster path:** A saved circle title also stores its TMDB poster path. Opening the circle returns that path, so the poster can load without a TMDB title lookup. If the path is missing, the current TMDB lookup still fills the poster. SQL **`20261231180000_circle_saved_title_poster_path.sql`** is written and not applied. Do not apply it until asked.
+
+## 7.0.201
+
+- **Circles — saved title list:** Each circle keeps a saved list of its titles. Opening the circle reads that list. Circle ratings for a title are still calculated when the circle opens. The list stays current when a rating is published to or removed from a circle. SQL **`20261231120000_circle_saved_titles.sql`** is written and not applied. Do not apply it until asked.
+
 ## 7.0.200
 
 - **Sign in on iPhone:** The keyboard no longer covers the password field or the gold button on Sign in, Create account, and Reset password.

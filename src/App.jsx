@@ -46,6 +46,7 @@ import {
   fetchRatingCircleShareIds,
   syncRatingCircleShares,
   addRatingCircleShares,
+  saveCircleSavedTitlePoster,
   fetchCircleTitlePublisherLines,
   fetchPublishedLinesAcrossMyCircles,
   titleCircleShareOthersCount,
@@ -3602,12 +3603,26 @@ function StartupCover({ stalled, onRetry }) {
   );
 }
 
-/** Phase C circle strip: resolve poster row from catalogue, in-flight hydrate map, or session TMDB cache. */
+/** Phase C circle strip: resolve poster row from catalogue, in-flight hydrate map, or session TMDB cache.
+ *  A saved `poster_path` can show the poster before that TMDB title lookup returns. */
 function circleStripResolveMovie(row, movieLookupById, circleStripExtraMovies) {
   const id = `${String(row.media_type)}-${Number(row.tmdb_id)}`;
-  return (
-    movieLookupById.get(id) ?? circleStripExtraMovies.get(id) ?? peekCircleTmdbHydrateCache(id) ?? null
-  );
+  const found =
+    movieLookupById.get(id) ?? circleStripExtraMovies.get(id) ?? peekCircleTmdbHydrateCache(id) ?? null;
+  if (found) return found;
+  const posterPath = typeof row?.poster_path === "string" ? row.poster_path.trim() : "";
+  if (!posterPath) return null;
+  const type = row.media_type === "tv" ? "tv" : "movie";
+  const tmdbId = Number(row.tmdb_id);
+  if (!Number.isFinite(tmdbId)) return null;
+  return {
+    id,
+    tmdbId,
+    type,
+    title: "",
+    poster: posterPath,
+    posterOnly: true,
+  };
 }
 
 /** `openDetail` prediction payload from Edge `prediction` object (null if user already rated). */
@@ -4584,6 +4599,19 @@ export default function App() {
   const [circleStripError, setCircleStripError] = useState("");
   /** Recent strip: more content exists to the left of current scroll (center-on-land). */
   const [circleRecentLeftScrollHint, setCircleRecentLeftScrollHint] = useState(false);
+  /** Phone Recent: index into newest-first titles. 0 is the latest title. */
+  const [circleRecentPhoneIndex, setCircleRecentPhoneIndex] = useState(0);
+  const circleRecentPhoneStageRef = useRef(null);
+  const circleRecentPhoneSlideRef = useRef({
+    pointerId: null,
+    startX: 0,
+    startY: 0,
+    dx: 0,
+    dragging: false,
+    axis: null,
+    animating: false,
+    suppressClick: false,
+  });
   const [circleStripExtraMovies, setCircleStripExtraMovies] = useState(() => new Map());
   /** Bumps when {@link mergeCircleTmdbHydrateCache} runs so hydrate-id useMemo skips session-cached TMDB ids. */
   const [circleTmdbHydrateTick, setCircleTmdbHydrateTick] = useState(0);
@@ -9266,6 +9294,12 @@ export default function App() {
       } else {
         await syncRatingCircleShares(ctx.movieId, selectedIds);
       }
+      const publishedMovie =
+        movieLookupById.get(ctx.movieId) ??
+        (selectedMovie?.movie?.id === ctx.movieId ? selectedMovie.movie : null);
+      if (selectedIds.length > 0) {
+        await saveCircleSavedTitlePoster(ctx.movieId, publishedMovie?.poster);
+      }
       notifyCircleBadgePush(selectedIds, { alert: true });
       const nav = ctx.pendingNavigate;
       setPublishRatingModal(null);
@@ -10249,9 +10283,29 @@ export default function App() {
 
   useEffect(() => {
     setCircleStripExtraMovies(new Map());
+    setCircleRecentPhoneIndex(0);
     circleRecentEarlierScrollPreserveRef.current = null;
     circleRecentEarlierSkipCenterOnceRef.current = false;
   }, [selectedCircleId]);
+
+  useEffect(() => {
+    const n = Array.isArray(circleStripPayload?.titles) ? circleStripPayload.titles.length : 0;
+    setCircleRecentPhoneIndex((i) => (n <= 0 ? 0 : Math.min(Math.max(0, i), n - 1)));
+  }, [circleStripPayload]);
+
+  useLayoutEffect(() => {
+    const stage = circleRecentPhoneStageRef.current;
+    if (!stage) return;
+    stage.querySelectorAll("[data-phone-slide]").forEach((el) => {
+      el.style.transition = "none";
+      el.style.transform = "";
+    });
+    const slide = circleRecentPhoneSlideRef.current;
+    slide.animating = false;
+    slide.dragging = false;
+    slide.dx = 0;
+    slide.axis = null;
+  }, [circleRecentPhoneIndex]);
 
   useEffect(() => {
     setCircleRatingsView("recent");
@@ -13416,6 +13470,10 @@ export default function App() {
                   );
                   const titles = Array.isArray(circleStripPayload?.titles) ? circleStripPayload.titles : [];
                   const stripTitlesOrdered = titles.length > 0 ? [...titles].reverse() : [];
+                  const phoneFocusIndex =
+                    titles.length === 0
+                      ? 0
+                      : Math.min(Math.max(0, circleRecentPhoneIndex), titles.length - 1);
                   const circleRowSeason = (row) => {
                     const sn = row.season_number != null ? Number(row.season_number) : null;
                     if (sn == null) return { seasonNumber: null, season: null };
@@ -13636,26 +13694,331 @@ export default function App() {
                       </div>
                     );
                   };
+                  const phonePosterSrc = (row, movie, size) => {
+                    const { seasonNumber, season } = circleRowSeason(row);
+                    if (seasonNumber != null) return seasonRowPosterSrc(season, movie?.poster);
+                    if (!movie?.poster) return null;
+                    return size === "detail" ? posterSrcDetail(movie.poster) : posterSrcThumb(movie.poster);
+                  };
+                  const renderPhoneRecent = () => {
+                    const focusRow = titles[phoneFocusIndex] || null;
+                    const olderRow = titles[phoneFocusIndex + 1] || null;
+                    const newerRow = phoneFocusIndex > 0 ? titles[phoneFocusIndex - 1] || null : null;
+                    const canLoadEarlier =
+                      !olderRow
+                      && Boolean(circleStripPayload?.has_more)
+                      && titles.length < CIRCLE_STRIP_MAX
+                      && titles.length > 0;
+                    const focusMovie = focusRow
+                      ? circleStripResolveMovie(focusRow, movieLookupById, circleStripExtraMovies)
+                      : null;
+                    const olderMovie = olderRow
+                      ? circleStripResolveMovie(olderRow, movieLookupById, circleStripExtraMovies)
+                      : null;
+                    const newerMovie = newerRow
+                      ? circleStripResolveMovie(newerRow, movieLookupById, circleStripExtraMovies)
+                      : null;
+                    const focusSeason = focusRow ? circleRowSeason(focusRow) : { seasonNumber: null };
+                    const predDetail = focusRow
+                      ? circleStripPredictionForDetail(focusRow.show_row ?? focusRow)
+                      : null;
+                    const distinctRaters = Number(focusRow?.distinct_circle_raters ?? 0);
+                    const openFocus = () => {
+                      if (focusMovie) openDetail(focusMovie, predDetail);
+                    };
+                    const goOlder = () => {
+                      if (olderRow) {
+                        setCircleRecentPhoneIndex(phoneFocusIndex + 1);
+                        return;
+                      }
+                      if (!canLoadEarlier || circleStripLoadingMore) return;
+                      void (async () => {
+                        await loadCircleStripMore();
+                        setCircleRecentPhoneIndex((i) => i + 1);
+                      })();
+                    };
+                    const goNewer = () => {
+                      if (phoneFocusIndex > 0) setCircleRecentPhoneIndex(phoneFocusIndex - 1);
+                    };
+                    const phoneSlideReduced = () =>
+                      Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+                    const setPhoneSlideX = (x, animate) => {
+                      const stage = circleRecentPhoneStageRef.current;
+                      if (!stage) return;
+                      const motion = animate && !phoneSlideReduced() ? "transform 240ms ease" : "none";
+                      stage.querySelectorAll("[data-phone-slide]").forEach((el) => {
+                        el.style.transition = motion;
+                        el.style.transform = x ? `translateX(${x}px)` : "";
+                      });
+                    };
+                    const commitPhoneSlide = (direction) => {
+                      const slide = circleRecentPhoneSlideRef.current;
+                      const stage = circleRecentPhoneStageRef.current;
+                      if (slide.animating) return;
+                      const canMove = direction > 0 ? Boolean(olderRow || canLoadEarlier) : phoneFocusIndex > 0;
+                      if (!canMove) {
+                        setPhoneSlideX(0, true);
+                        slide.dx = 0;
+                        return;
+                      }
+                      const current = stage?.querySelector(".circle-recent-phone__latest");
+                      const incoming =
+                        direction > 0
+                          ? stage?.querySelector(
+                              ".circle-recent-phone__peek:not(.circle-recent-phone__peek--newer):not(.circle-recent-phone__peek--spacer)"
+                            )
+                          : stage?.querySelector(".circle-recent-phone__peek--newer");
+                      if (!stage || !current || !incoming) {
+                        if (direction > 0) goOlder();
+                        else goNewer();
+                        return;
+                      }
+                      slide.animating = true;
+                      const dx = slide.dx;
+                      const currentBox = current.getBoundingClientRect();
+                      const incomingBox = incoming.getBoundingClientRect();
+                      const targetX =
+                        currentBox.left + currentBox.width / 2 - dx - (incomingBox.left + incomingBox.width / 2 - dx);
+                      setPhoneSlideX(targetX, true);
+                      window.setTimeout(() => {
+                        if (direction > 0) goOlder();
+                        else goNewer();
+                      }, phoneSlideReduced() ? 0 : 240);
+                    };
+                    const onPhoneStagePointerDown = (e) => {
+                      if (e.pointerType === "mouse" && e.button !== 0) return;
+                      const slide = circleRecentPhoneSlideRef.current;
+                      if (slide.animating) return;
+                      slide.pointerId = e.pointerId;
+                      slide.startX = e.clientX;
+                      slide.startY = e.clientY;
+                      slide.dx = 0;
+                      slide.dragging = true;
+                      slide.axis = null;
+                      slide.suppressClick = false;
+                      e.currentTarget.setPointerCapture?.(e.pointerId);
+                    };
+                    const onPhoneStagePointerMove = (e) => {
+                      const slide = circleRecentPhoneSlideRef.current;
+                      if (!slide.dragging || slide.pointerId !== e.pointerId || slide.animating) return;
+                      const dx = e.clientX - slide.startX;
+                      const dy = e.clientY - slide.startY;
+                      if (!slide.axis) {
+                        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+                        slide.axis = Math.abs(dx) >= Math.abs(dy) ? "x" : "y";
+                      }
+                      if (slide.axis !== "x") return;
+                      e.preventDefault();
+                      let next = dx;
+                      if (dx > 0 && !olderRow && !canLoadEarlier) next = dx * 0.28;
+                      if (dx < 0 && phoneFocusIndex === 0) next = dx * 0.28;
+                      slide.dx = next;
+                      slide.suppressClick = Math.abs(next) > 8;
+                      setPhoneSlideX(next, false);
+                    };
+                    const onPhoneStagePointerUp = (e) => {
+                      const slide = circleRecentPhoneSlideRef.current;
+                      if (!slide.dragging || (slide.pointerId != null && slide.pointerId !== e.pointerId)) return;
+                      slide.dragging = false;
+                      slide.pointerId = null;
+                      const dx = slide.dx;
+                      const dy = e.clientY - slide.startY;
+                      if (slide.axis !== "x" || Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy)) {
+                        slide.suppressClick = Math.abs(dx) > 8;
+                        slide.dx = 0;
+                        setPhoneSlideX(0, true);
+                        return;
+                      }
+                      slide.suppressClick = true;
+                      if (dx > 0) commitPhoneSlide(1);
+                      else commitPhoneSlide(-1);
+                    };
+                    const onPhoneStagePointerCancel = (e) => {
+                      const slide = circleRecentPhoneSlideRef.current;
+                      if (!slide.dragging || (slide.pointerId != null && slide.pointerId !== e.pointerId)) return;
+                      slide.dragging = false;
+                      slide.pointerId = null;
+                      slide.dx = 0;
+                      setPhoneSlideX(0, true);
+                    };
+                    const addBtn =
+                      circleDetailData.status === "active" ? (
+                        <button
+                          type="button"
+                          className="circle-recent-phone__add"
+                          onClick={openDiscoverFromCircleForRating}
+                          aria-label="Add a title for this circle. Opens Discover."
+                        >
+                          <span className="circle-add-rate-bubble" aria-hidden="true">+</span>
+                        </button>
+                      ) : (
+                        <div className="circle-recent-phone__add circle-recent-phone__add--spacer" aria-hidden="true" />
+                      );
+                    if (!focusRow) {
+                      return (
+                        <div className="circle-recent-phone">
+                          <div className="circle-recent-phone__stage circle-recent-phone__stage--empty">
+                            {addBtn}
+                          </div>
+                        </div>
+                      );
+                    }
+                    const focusSrc = phonePosterSrc(focusRow, focusMovie, "detail");
+                    const olderSrc = olderRow ? phonePosterSrc(olderRow, olderMovie, "thumb") : null;
+                    const newerSrc = newerRow ? phonePosterSrc(newerRow, newerMovie, "thumb") : null;
+                    const atListEnd = phoneFocusIndex === 0;
+                    return (
+                      <div className="circle-recent-phone">
+                        {circleDetailShowNewActivityBar && selectedCircleId && circleDetailData.status === "active" ? (
+                          <div className="circle-recent-phone__activity" role="status" aria-live="polite">
+                            <span>New activity</span>
+                            <button
+                              type="button"
+                              className="circle-recent-phone__activity-btn"
+                              onClick={() => {
+                                setCircleRatedRefreshKey((k) => k + 1);
+                              }}
+                            >
+                              Refresh
+                            </button>
+                          </div>
+                        ) : null}
+                        <div
+                          ref={circleRecentPhoneStageRef}
+                          className="circle-recent-phone__stage"
+                          onPointerDown={onPhoneStagePointerDown}
+                          onPointerMove={onPhoneStagePointerMove}
+                          onPointerUp={onPhoneStagePointerUp}
+                          onPointerCancel={onPhoneStagePointerCancel}
+                        >
+                          {olderRow || canLoadEarlier ? (
+                            <button
+                              type="button"
+                              className="circle-recent-phone__peek"
+                              data-phone-slide=""
+                              onClick={() => {
+                                if (circleRecentPhoneSlideRef.current.suppressClick) return;
+                                commitPhoneSlide(1);
+                              }}
+                              disabled={canLoadEarlier && circleStripLoadingMore}
+                              aria-label={
+                                olderRow
+                                  ? `Previous recent title${olderMovie?.title ? `, ${olderMovie.title}` : ""}`
+                                  : circleStripLoadingMore
+                                    ? "Loading earlier titles"
+                                    : "Load earlier titles"
+                              }
+                            >
+                              {olderSrc ? (
+                                <img src={olderSrc} alt="" />
+                              ) : (
+                                <span className="circle-recent-phone__peek-fallback" aria-hidden="true">
+                                  {canLoadEarlier ? "←" : "🎬"}
+                                </span>
+                              )}
+                            </button>
+                          ) : (
+                            <div className="circle-recent-phone__peek circle-recent-phone__peek--spacer" aria-hidden="true" />
+                          )}
+                          <div
+                            className="circle-recent-phone__latest"
+                            data-phone-slide=""
+                            tabIndex={0}
+                            role="button"
+                            aria-label={`${focusMovie?.title || "Title"}${
+                              focusSeason.seasonNumber != null ? `, Season ${focusSeason.seasonNumber}` : ""
+                            }. Open details.`}
+                            onClick={() => {
+                              if (circleRecentPhoneSlideRef.current.suppressClick) return;
+                              openFocus();
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                openFocus();
+                              }
+                            }}
+                          >
+                            <StripPosterImage
+                              src={focusSrc}
+                              title={focusMovie?.title}
+                              alt=""
+                            />
+                            {posterSeasonMark(focusSeason.seasonNumber) ? (
+                              <div className="poster-inside-meta">{posterSeasonMark(focusSeason.seasonNumber)}</div>
+                            ) : null}
+                          </div>
+                          {atListEnd ? (
+                            addBtn
+                          ) : (
+                            <button
+                              type="button"
+                              className="circle-recent-phone__peek circle-recent-phone__peek--newer"
+                              data-phone-slide=""
+                              onClick={() => {
+                                if (circleRecentPhoneSlideRef.current.suppressClick) return;
+                                commitPhoneSlide(-1);
+                              }}
+                              aria-label={`Next recent title${newerMovie?.title ? `, ${newerMovie.title}` : ""}`}
+                            >
+                              {newerSrc ? (
+                                <img src={newerSrc} alt="" />
+                              ) : (
+                                <span className="circle-recent-phone__peek-fallback" aria-hidden="true">
+                                  🎬
+                                </span>
+                              )}
+                            </button>
+                          )}
+                        </div>
+                        <div className="circle-recent-phone__meta">
+                          <CircleScoreFoot
+                            variant="strip"
+                            rated={distinctRaters}
+                            members={mc}
+                            reviewCount={circleCardReviewCount(circleReviewCounts, focusRow)}
+                            onWhoRated={() =>
+                              openWhoPublishedForCircleRow(focusRow, focusMovie?.title, focusMovie?.poster)
+                            }
+                            onOpenReviews={() => openCircleReviewsForRow(focusRow, focusMovie?.title)}
+                          >
+                            <CircleStripRingCineBelowTitle
+                              groupRating={focusRow.group_rating}
+                              attachedFoot={Boolean(formatCircleRaterOutOf(distinctRaters, mc))}
+                              onWhoPublished={() =>
+                                openWhoPublishedForCircleRow(focusRow, focusMovie?.title, focusMovie?.poster)
+                              }
+                            />
+                          </CircleScoreFoot>
+                        </div>
+                      </div>
+                    );
+                  };
                   const renderCircleAllTopListRow = (row) => {
                     const movie = circleStripResolveMovie(row, movieLookupById, circleStripExtraMovies);
                     const rowKey = circleRowKey(row);
                     const predDetail = circleStripPredictionForDetail(row.show_row ?? row);
                     const { seasonNumber, season } = circleRowSeason(row);
-                    if (!movie) {
+                    if (!movie || movie.posterOnly) {
+                      const pendingPoster = movie?.poster ? posterSrcThumb(movie.poster) : null;
                       return (
                         <div key={rowKey} className="circle-rated-list-row circle-rated-list-row--pending">
                           <div className="wl-list-thumb">
-                            <div
-                              style={{
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                height: "100%",
-                                fontSize: 22,
-                              }}
-                            >
-                              🎬
-                            </div>
+                            {pendingPoster ? (
+                              <img src={pendingPoster} alt="" loading="lazy" decoding="async" />
+                            ) : (
+                              <div
+                                style={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                  height: "100%",
+                                  fontSize: 22,
+                                }}
+                              >
+                                🎬
+                              </div>
+                            )}
                           </div>
                           <div className="wl-list-text">
                             <div className="wl-list-title">Loading…</div>
@@ -13830,6 +14193,7 @@ export default function App() {
                             ) : (
                               <>
                                 {recentStripActiveEmptyCopy}
+                                {renderPhoneRecent()}
                                 <div className="circle-detail-recent-strip-outer">
                                   {circleRecentLeftScrollHint ? (
                                     <div

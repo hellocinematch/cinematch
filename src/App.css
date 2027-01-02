@@ -2893,6 +2893,152 @@
   }
   .strip--circle-recent--solo-cta { justify-content:center; }
   .circle-detail-recent-strip-outer { position:relative; width:100%; min-width:0; max-width:100%; }
+  /* Phone one-poster Recent. Hidden on wider screens so the multi-poster strip stays. */
+  .circle-recent-phone { display:none; }
+  @media (max-width: 899px) {
+    .circle-recent-phone {
+      display:block;
+      margin-left:-24px;
+      margin-right:-24px;
+    }
+    .circle-detail-body .circle-detail-recent-strip-outer { display:none; }
+    .circle-detail-body .circle-detail-recent-empty-copy { margin-bottom:12px; }
+  }
+  .circle-recent-phone__activity {
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    margin:0 24px 12px; padding:8px 12px; border-radius:10px;
+    background:rgba(232,201,106,0.1); color:#e8c96a;
+    font-family:'DM Sans',sans-serif; font-size:13px;
+  }
+  .circle-recent-phone__activity-btn {
+    border:1px solid #e8c96a; background:transparent; color:#e8c96a;
+    border-radius:999px; padding:4px 10px; font:inherit; cursor:pointer;
+  }
+  .circle-recent-phone__stage {
+    display:flex; align-items:stretch; gap:8px;
+    width:100%; max-width:100%; min-width:0;
+    overflow:hidden; touch-action:pan-y;
+  }
+  .circle-recent-phone__stage--empty { justify-content:center; padding:8px 0 4px; }
+  .circle-recent-phone__peek {
+    flex:0 0 36px; width:36px; align-self:stretch;
+    padding:0; border:none; background:#141414; cursor:pointer;
+    border-radius:0 12px 12px 0; overflow:hidden;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .circle-recent-phone__peek img {
+    width:100%; height:100%; object-fit:cover; object-position:right center; display:block;
+  }
+  .circle-recent-phone__peek--newer {
+    border-radius:12px 0 0 12px;
+    margin-left:auto;
+  }
+  .circle-recent-phone__peek--newer img { object-position:left center; }
+  .circle-recent-phone__peek--spacer { background:transparent; cursor:default; pointer-events:none; }
+  .circle-recent-phone__peek:disabled { opacity:0.55; cursor:default; }
+  .circle-recent-phone__peek-fallback { font-size:16px; color:#e8c96a; }
+  .circle-recent-phone__latest {
+    flex:1 1 auto; min-width:0; height:auto; aspect-ratio:2 / 3;
+    position:relative; border-radius:14px; overflow:hidden;
+    border:1px solid #1e1e1e; background:#1a1a1a; cursor:pointer;
+  }
+  .circle-recent-phone__latest img { width:100%; height:100%; object-fit:cover; display:block; }
+  .circle-recent-phone__latest .strip-poster-fallback { height:100%; }
+  .circle-recent-phone__latest:focus-visible { outline:2px solid #e8c96a; outline-offset:2px; }
+  .circle-recent-phone__add {
+    flex:0 0 52px; width:52px; align-self:stretch;
+    margin-right:10px; padding:0; border:1px solid #2a2a2a; border-radius:14px;
+    background:#171717; display:flex; align-items:center; justify-content:center;
+    cursor:pointer;
+  }
+  .circle-recent-phone__add--spacer { border-color:transparent; background:transparent; cursor:default; }
+  .circle-recent-phone__stage--empty .circle-recent-phone__add { margin-right:0; height:88px; }
+  .circle-recent-phone__meta {
+    padding:10px 70px 4px 44px;
+  }
+  .circle-recent-phone__meta .circle-score-foot { margin-top:0; }
+  .circle-recent-phone__meta .circle-strip-below-title-scores {
+    font-size:16px; padding:8px 10px; border-radius:10px; border-color:#6a5420;
+  }
+  .circle-recent-phone__meta .circle-rater-wash {
+    font-size:13px; padding:7px 10px; color:#d4af37;
+  }
+  .circle-recent-phone__meta .circle-review-pill {
+    font-size:13px; padding:7px 10px; background:#1c3324; color:#d7eadc;
+  }
+  /* Phone only: 2:3 poster sized so circle bar, tabs, poster, and score lines fit one screen,
+     including the phone safe areas, with the review line just above the bottom icon bar.
+     Desktop strip is unchanged. */
+  @media (max-width: 899px) {
+    .circle-recent-phone {
+      --phone-recent-poster-h: min(
+        calc(100dvh - 26.4rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)),
+        calc((100vw - 104px) * 3 / 2)
+      );
+      --phone-recent-poster-w: calc(var(--phone-recent-poster-h) * 2 / 3);
+    }
+    .circle-recent-phone__stage {
+      position:relative;
+      display:block;
+      height:var(--phone-recent-poster-h);
+      touch-action:none;
+    }
+    .circle-recent-phone__latest,
+    .circle-recent-phone__peek,
+    .circle-recent-phone__add {
+      position:absolute;
+      top:0;
+      height:var(--phone-recent-poster-h);
+    }
+    .circle-recent-phone__latest {
+      left:50%;
+      z-index:1;
+      width:var(--phone-recent-poster-w);
+      max-width:calc(100% - 104px);
+      margin-left:calc(var(--phone-recent-poster-w) / -2);
+      aspect-ratio:2 / 3;
+    }
+    .circle-recent-phone__peek {
+      width:var(--phone-recent-poster-w);
+      left:calc(36px - var(--phone-recent-poster-w));
+      border-radius:0 12px 12px 0;
+    }
+    .circle-recent-phone__peek--newer {
+      left:auto;
+      right:calc(36px - var(--phone-recent-poster-w));
+      margin-left:0;
+      border-radius:12px 0 0 12px;
+    }
+    .circle-recent-phone__peek--spacer {
+      width:36px;
+      left:0;
+    }
+    .circle-recent-phone__add {
+      right:0;
+      width:52px;
+      margin-left:0;
+      margin-right:0;
+    }
+    .circle-recent-phone:has(.circle-recent-phone__add) .circle-recent-phone__latest {
+      left:calc(36px + (100% - 36px - 52px - var(--phone-recent-poster-w)) / 2);
+      margin-left:0;
+    }
+    .circle-recent-phone__latest img {
+      object-fit:contain;
+      object-position:center;
+    }
+    .circle-recent-phone__peek img {
+      object-fit:cover;
+    }
+    .circle-recent-phone__meta {
+      padding-left:44px;
+      padding-right:44px;
+    }
+    .circle-recent-phone:has(.circle-recent-phone__add) .circle-recent-phone__meta {
+      padding-left:36px;
+      padding-right:52px;
+    }
+  }
   .circle-recent-scroll-hint {
     position:absolute; left:4px; top:106px; z-index:3; transform:translateY(-50%); pointer-events:none; display:flex; align-items:center; justify-content:center;
   }
